@@ -40,5 +40,6 @@ terms taken from a restaurant menu, including five brand names the owner
 explicitly asked to include, are documented in
 [import-20261021.md](import-20261021.md).
 
-The 2026-11-30 follow-up owner user-phrase review and its 255 accepted
-additions are documented in [import-20261130.md](import-20261130.md).
+The 2026-11-30 follow-up owner user-phrase review and its 270 accepted
+additions, including 15 owner-requested brand and title names, are
+documented in [import-20261130.md](import-20261130.md).

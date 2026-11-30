@@ -8,8 +8,9 @@ All notable changes to Jiukong Zhuyin will be documented in this file.
 
 ### Added
 
-- Add 255 reviewed entries from the owner's newer user phrases, such as
-  「手臂」, 「前臂」, 「防火牆」 and 「線上」; record the review in
+- Add 270 reviewed entries from the owner's newer user phrases, such as
+  「手臂」, 「前臂」, 「防火牆」 and 「線上」, including 15 owner-requested
+  brand and title names; record the review in
   `Data/JiukongPhrases/import-20261130.md`.
 
 ### Fixed

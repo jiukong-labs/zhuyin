@@ -362,8 +362,8 @@ final class CharacterDictionaryTests: XCTestCase {
             try dictionary.metadataValue(for: "first_party_character_entries"),
             "4"
         )
-        XCTAssertEqual(try dictionary.metadataValue(for: "phrase_entries"), "6358")
-        XCTAssertEqual(try dictionary.metadataValue(for: "unique_phrases"), "6316")
+        XCTAssertEqual(try dictionary.metadataValue(for: "phrase_entries"), "6373")
+        XCTAssertEqual(try dictionary.metadataValue(for: "unique_phrases"), "6331")
         XCTAssertEqual(
             try dictionary.metadataValue(for: "default_character_ranking_entries"),
             "804"
@@ -384,13 +384,13 @@ final class CharacterDictionaryTests: XCTestCase {
             try dictionary.metadataValue(
                 for: "first_party_attested_character_readings"
             ),
-            "2084"
+            "2088"
         )
         XCTAssertEqual(
             try dictionary.metadataValue(
                 for: "first_party_character_reading_attestations"
             ),
-            "14205"
+            "14249"
         )
         XCTAssertEqual(
             try dictionary.metadataValue(for: "phrase_dataset_name"),
