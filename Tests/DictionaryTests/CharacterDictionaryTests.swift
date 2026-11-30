@@ -71,7 +71,7 @@ final class CharacterDictionaryTests: XCTestCase {
                     sourceOrder: 827,
                     cnsPlane: 1,
                     usageTier: 0,
-                    firstPartyPhraseCount: 40,
+                    firstPartyPhraseCount: 44,
                     defaultSelectionCount: 164
                 ),
                 DictionaryCharacter(text: "倭", sourceOrder: 2_092, cnsPlane: 1, usageTier: 0),
@@ -445,7 +445,7 @@ final class CharacterDictionaryTests: XCTestCase {
                 .firstPartyPhraseCount
         }
 
-        XCTAssertEqual(try count("意", reading: "ㄧˋ"), 28)
+        XCTAssertEqual(try count("意", reading: "ㄧˋ"), 30)
         XCTAssertEqual(try count("食", reading: "ㄕˊ"), 9)
         XCTAssertEqual(try count("食", reading: "ㄧˋ"), 0)
         XCTAssertEqual(try count("射", reading: "ㄧˋ"), 0)
