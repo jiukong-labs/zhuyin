@@ -117,12 +117,17 @@ final class CharacterCandidateProviderTests: XCTestCase {
             now: { now }
         )
 
+        // 「漸」 is not the built-in first choice for this reading.
+        XCTAssertNotEqual(
+            try provider.candidates(for: "ㄐㄧㄢˋ").first?.text,
+            "漸"
+        )
         let candidates = try provider.candidates(
             for: "ㄐㄧㄢˋ",
-            uncommittedSelections: ["ㄐㄧㄢˋ": ["鍵": 1]]
+            uncommittedSelections: ["ㄐㄧㄢˋ": ["漸": 1]]
         )
 
-        XCTAssertEqual(candidates.first?.text, "鍵")
+        XCTAssertEqual(candidates.first?.text, "漸")
         XCTAssertEqual(candidates.first?.userFrequency, 1)
         XCTAssertEqual(candidates.first?.lastUsed, now)
         XCTAssertTrue(learning.recordedSelections.isEmpty)
@@ -175,12 +180,12 @@ final class CharacterCandidateProviderTests: XCTestCase {
 
         let candidates = try provider.candidates(
             for: "ㄐㄧㄢˋ",
-            uncommittedSelections: ["ㄐㄧㄢˋ": ["鍵": 1]]
+            uncommittedSelections: ["ㄐㄧㄢˋ": ["漸": 1]]
         )
 
-        XCTAssertNotEqual(candidates.first?.text, "鍵")
+        XCTAssertNotEqual(candidates.first?.text, "漸")
         XCTAssertEqual(
-            candidates.first { $0.text == "鍵" }?.userFrequency,
+            candidates.first { $0.text == "漸" }?.userFrequency,
             0
         )
     }
