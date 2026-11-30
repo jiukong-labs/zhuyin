@@ -39,3 +39,6 @@ The 2026-10-21 owner-reviewed additions of 112 food, drink, and ordering
 terms taken from a restaurant menu, including five brand names the owner
 explicitly asked to include, are documented in
 [import-20261021.md](import-20261021.md).
+
+The 2026-11-30 follow-up owner user-phrase review and its 255 accepted
+additions are documented in [import-20261130.md](import-20261130.md).

@@ -4,6 +4,14 @@ All notable changes to Jiukong Zhuyin will be documented in this file.
 
 ## [Unreleased]
 
+## [0.1.44] - 2026-11-30
+
+### Added
+
+- Add 255 reviewed entries from the owner's newer user phrases, such as
+  「手臂」, 「前臂」, 「防火牆」 and 「線上」; record the review in
+  `Data/JiukongPhrases/import-20261130.md`.
+
 ### Fixed
 
 - Count a character chosen earlier in the same, still-uncommitted input. Its

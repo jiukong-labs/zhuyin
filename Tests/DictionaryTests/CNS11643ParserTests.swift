@@ -78,9 +78,9 @@ final class CNS11643ParserTests: XCTestCase {
         XCTAssertEqual(
             dataset.statistics,
             JiukongPhraseStatistics(
-                entryCount: 6_103,
-                uniquePhraseCount: 6_065,
-                pronunciationSequenceCount: 6_033
+                entryCount: 6_358,
+                uniquePhraseCount: 6_316,
+                pronunciationSequenceCount: 6_281
             )
         )
         XCTAssertEqual(dataset.entries.first?.phrase, "測試")
