@@ -76,6 +76,31 @@ final class CompositionBufferTests: XCTestCase {
         )
     }
 
+    func testUncommittedCharacterSelectionsCountEachPendingCharacterChoice() throws {
+        var buffer = CompositionBuffer()
+        let arm = characterCandidate("臂", reading: "ㄅㄧˋ")
+        XCTAssertTrue(buffer.acceptCandidate(arm, reason: .number(2)))
+        XCTAssertTrue(buffer.acceptCandidate(
+            characterCandidate("小", reading: "ㄒㄧㄠˇ"),
+            reason: .automaticContinuation
+        ))
+        XCTAssertTrue(buffer.acceptCandidate(arm, reason: .space))
+        buffer.append(text: "ㄅㄧˋ", pronunciation: "ㄅㄧˋ")
+
+        XCTAssertEqual(
+            buffer.uncommittedCharacterSelections(),
+            ["ㄅㄧˋ": ["臂": 2], "ㄒㄧㄠˇ": ["小": 1]]
+        )
+
+        // A revision chooser replaces the focused unit's own choice, so that
+        // choice is not counted in its candidates.
+        let lastArm = try XCTUnwrap(buffer.units.last { $0.text == "臂" })
+        XCTAssertEqual(
+            buffer.uncommittedCharacterSelections(excluding: lastArm.id),
+            ["ㄅㄧˋ": ["臂": 1], "ㄒㄧㄠˇ": ["小": 1]]
+        )
+    }
+
     func testMalformedCharacterCandidatesAreRejectedWithoutMutation() {
         let malformedCandidates = [
             Candidate(

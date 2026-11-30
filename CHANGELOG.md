@@ -4,6 +4,13 @@ All notable changes to Jiukong Zhuyin will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Count a character chosen earlier in the same, still-uncommitted input. Its
+  usage count now includes that choice and it moves forward in the candidate
+  list right away, instead of only after the whole input is committed. Typing
+  「手臂」 and then ㄅㄧˋ again in the same input offers 「臂」 as already used.
+
 ## [0.1.43] - 2026-11-24
 
 ### Fixed

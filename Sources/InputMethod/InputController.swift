@@ -1390,7 +1390,9 @@ final class InputController: IMKInputController {
         do {
             let candidates = try candidateProvider.candidates(
                 for: pronunciation,
-                phraseQueries: phraseLookupQueries(appending: pronunciation)
+                phraseQueries: phraseLookupQueries(appending: pronunciation),
+                uncommittedSelections: compositionBuffer
+                    .uncommittedCharacterSelections()
             )
             guard let session = CandidateSession(
                 pronunciation: pronunciation,
@@ -1581,7 +1583,9 @@ final class InputController: IMKInputController {
         do {
             let candidates = try candidateProvider.candidates(
                 for: unit.pronunciation,
-                phraseQueries: revisionPhraseLookupQueries(for: unit)
+                phraseQueries: revisionPhraseLookupQueries(for: unit),
+                uncommittedSelections: compositionBuffer
+                    .uncommittedCharacterSelections(excluding: unit.id)
             )
             guard var session = CandidateSession(
                 pronunciation: unit.pronunciation,
@@ -2668,7 +2672,11 @@ extension InputController: CandidateWindowPresenterDelegate {
             }
             let refreshedCandidates = try candidateProvider.candidates(
                 for: session.pronunciation,
-                phraseQueries: phraseQueries
+                phraseQueries: phraseQueries,
+                uncommittedSelections: compositionBuffer
+                    .uncommittedCharacterSelections(
+                        excluding: session.revisionFocus?.unitID
+                    )
             )
             if session.replaceCandidates(refreshedCandidates) {
                 candidateSession = session

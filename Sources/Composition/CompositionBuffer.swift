@@ -936,6 +936,30 @@ struct CompositionBuffer: Equatable {
         return snapshot
     }
 
+    /// Character choices the next commit will learn, as reading → character →
+    /// count. Choices covering `excludedUnitID` are left out, because a
+    /// revision chooser for that unit is about to replace them.
+    func uncommittedCharacterSelections(
+        excluding excludedUnitID: UUID? = nil
+    ) -> [String: [String: Int64]] {
+        var counts: [String: [String: Int64]] = [:]
+        for selection in pendingCandidateSelections {
+            let candidate = selection.candidate
+            guard candidate.type == .character,
+                  !candidate.text.isEmpty,
+                  candidate.pronunciationSequence.count == 1,
+                  let pronunciation = candidate.pronunciationSequence.first,
+                  !pronunciation.isEmpty,
+                  excludedUnitID.map({
+                      !selection.coveredUnitIDs.contains($0)
+                  }) ?? true else {
+                continue
+            }
+            counts[pronunciation, default: [:]][candidate.text, default: 0] += 1
+        }
+        return counts
+    }
+
     /// Drops all marked text and uncommitted learning without producing work.
     mutating func discard() {
         units.removeAll(keepingCapacity: false)

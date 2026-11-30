@@ -32,11 +32,21 @@ final class CharacterCandidateProvider {
         self.now = now
     }
 
+    /// `uncommittedSelections` holds the character choices already made in
+    /// the still-uncommitted composition, as reading → character → count.
+    /// Those choices are learned when the composition commits, so the chooser
+    /// counts and ranks them now: a character chosen earlier in the same
+    /// sentence is offered as already used.
     func candidates(
         for pronunciation: String,
-        phraseQueries: [CompositionPhraseQuery] = []
+        phraseQueries: [CompositionPhraseQuery] = [],
+        uncommittedSelections: [String: [String: Int64]] = [:]
     ) throws -> [Candidate] {
         let includesRareCandidates = showsRareCandidates()
+        let lookupAt = now()
+        let uncommittedSelections = isAutomaticLearningEnabled()
+            ? uncommittedSelections
+            : [:]
         let phraseCandidates = try exactPhraseCandidates(
             for: pronunciation,
             queries: phraseQueries
@@ -49,13 +59,17 @@ final class CharacterCandidateProvider {
             for: pronunciation,
             includesRareCandidates: includesRareCandidates,
             rankOffset: 0,
-            contextPhraseLengths: contextPhraseLengths
+            contextPhraseLengths: contextPhraseLengths,
+            uncommittedSelections: uncommittedSelections,
+            at: lookupAt
         )
         let dictionaryTexts = Set(exactDictionaryCandidates.map(\.text))
         let customCandidates = customReadingCandidates(
             for: pronunciation,
             excluding: dictionaryTexts,
-            contextPhraseLengths: contextPhraseLengths
+            contextPhraseLengths: contextPhraseLengths,
+            uncommittedSelections: uncommittedSelections,
+            at: lookupAt
         )
         var characterCandidates = customCandidates + exactDictionaryCandidates
 
@@ -78,7 +92,9 @@ final class CharacterCandidateProvider {
                 let tonedCandidates = try dictionaryCandidates(
                     for: tonedReading,
                     includesRareCandidates: includesRareCandidates,
-                    rankOffset: characterCandidates.count
+                    rankOffset: characterCandidates.count,
+                    uncommittedSelections: uncommittedSelections,
+                    at: lookupAt
                 ).filter { seenText.insert($0.text).inserted }
                 characterCandidates.append(contentsOf: tonedCandidates)
             }
@@ -86,14 +102,13 @@ final class CharacterCandidateProvider {
 
         let displayableCandidates = (phraseCandidates + characterCandidates)
             .filter { isCandidateDisplayable($0.text) }
-        let rankedAt = now()
         var ordinaryCandidates = ranker.ranked(
             displayableCandidates.filter { $0.provisionalSplit == nil },
-            at: rankedAt
+            at: lookupAt
         )
         let splitCandidates = ranker.ranked(
             displayableCandidates.filter { $0.provisionalSplit != nil },
-            at: rankedAt
+            at: lookupAt
         )
         guard !ordinaryCandidates.isEmpty else {
             return []
@@ -117,9 +132,15 @@ final class CharacterCandidateProvider {
     private func customReadingCandidates(
         for pronunciation: String,
         excluding dictionaryTexts: Set<String>,
-        contextPhraseLengths: [String: Int]
+        contextPhraseLengths: [String: Int],
+        uncommittedSelections: [String: [String: Int64]],
+        at lookupAt: Date
     ) -> [Candidate] {
-        let learningRecords = learning?.records(for: pronunciation) ?? [:]
+        let learningRecords = learningRecords(
+            for: pronunciation,
+            uncommittedSelections: uncommittedSelections,
+            at: lookupAt
+        )
         return (customReadings?.customReadings(for: pronunciation) ?? [])
             .filter { !dictionaryTexts.contains($0.character) }
             .enumerated()
@@ -145,9 +166,15 @@ final class CharacterCandidateProvider {
         for pronunciation: String,
         includesRareCandidates: Bool,
         rankOffset: Int,
-        contextPhraseLengths: [String: Int] = [:]
+        contextPhraseLengths: [String: Int] = [:],
+        uncommittedSelections: [String: [String: Int64]],
+        at lookupAt: Date
     ) throws -> [Candidate] {
-        let learningRecords = learning?.records(for: pronunciation) ?? [:]
+        let learningRecords = learningRecords(
+            for: pronunciation,
+            uncommittedSelections: uncommittedSelections,
+            at: lookupAt
+        )
         return try dictionary.candidateEntries(for: pronunciation)
             .filter {
                 includesRareCandidates
@@ -181,6 +208,33 @@ final class CharacterCandidateProvider {
                     contextPhraseLength: contextPhraseLengths[entry.text] ?? 0
                 )
             }
+    }
+
+    /// Stored learning plus the choices the pending commit will add. An
+    /// uncommitted choice is the most recent use, so it also wins an
+    /// equal-count tie, exactly as it will after the commit.
+    private func learningRecords(
+        for pronunciation: String,
+        uncommittedSelections: [String: [String: Int64]],
+        at lookupAt: Date
+    ) -> [String: CharacterLearningRecord] {
+        // Without a learning store the commit records nothing either.
+        guard let learning else {
+            return [:]
+        }
+        var records = learning.records(for: pronunciation)
+        for (character, count) in uncommittedSelections[pronunciation] ?? [:]
+        where count > 0 {
+            let stored = records[character]
+            records[character] = CharacterLearningRecord(
+                character: character,
+                pronunciation: pronunciation,
+                selectionCount: (stored?.selectionCount ?? 0) + count,
+                lastSelectedAt: lookupAt,
+                pinned: stored?.pinned ?? false
+            )
+        }
+        return records
     }
 
     /// Final characters of saved phrases that continue the displayed text.

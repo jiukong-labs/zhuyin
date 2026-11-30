@@ -108,6 +108,83 @@ final class CharacterCandidateProviderTests: XCTestCase {
         XCTAssertEqual(candidates.first?.lastUsed, now)
     }
 
+    func testUncommittedChoiceCountsAsUsedBeforeTheCommit() throws {
+        let now = Date(timeIntervalSince1970: 2_000_000_000)
+        let learning = LearningSpy()
+        let provider = CharacterCandidateProvider(
+            dictionary: try makeDictionary(),
+            learning: learning,
+            now: { now }
+        )
+
+        let candidates = try provider.candidates(
+            for: "ㄐㄧㄢˋ",
+            uncommittedSelections: ["ㄐㄧㄢˋ": ["鍵": 1]]
+        )
+
+        XCTAssertEqual(candidates.first?.text, "鍵")
+        XCTAssertEqual(candidates.first?.userFrequency, 1)
+        XCTAssertEqual(candidates.first?.lastUsed, now)
+        XCTAssertTrue(learning.recordedSelections.isEmpty)
+    }
+
+    func testUncommittedChoiceAddsToStoredCountAndWinsEqualCount() throws {
+        let now = Date(timeIntervalSince1970: 2_000_000_000)
+        let earlier = now.addingTimeInterval(-60)
+        let learning = LearningSpy()
+        learning.recordsByPronunciation["ㄐㄧㄢˋ"] = [
+            "件": CharacterLearningRecord(
+                character: "件",
+                pronunciation: "ㄐㄧㄢˋ",
+                selectionCount: 3,
+                lastSelectedAt: earlier,
+                pinned: false
+            ),
+            "鍵": CharacterLearningRecord(
+                character: "鍵",
+                pronunciation: "ㄐㄧㄢˋ",
+                selectionCount: 2,
+                lastSelectedAt: earlier,
+                pinned: false
+            ),
+        ]
+        let provider = CharacterCandidateProvider(
+            dictionary: try makeDictionary(),
+            learning: learning,
+            now: { now }
+        )
+
+        XCTAssertEqual(
+            try provider.candidates(for: "ㄐㄧㄢˋ").first?.text,
+            "件"
+        )
+        let candidates = try provider.candidates(
+            for: "ㄐㄧㄢˋ",
+            uncommittedSelections: ["ㄐㄧㄢˋ": ["鍵": 1]]
+        )
+        XCTAssertEqual(candidates.prefix(2).map(\.text), ["鍵", "件"])
+        XCTAssertEqual(candidates.first?.userFrequency, 3)
+    }
+
+    func testUncommittedChoiceIsIgnoredWhenAutomaticLearningIsOff() throws {
+        let provider = CharacterCandidateProvider(
+            dictionary: try makeDictionary(),
+            learning: LearningSpy(),
+            isAutomaticLearningEnabled: { false }
+        )
+
+        let candidates = try provider.candidates(
+            for: "ㄐㄧㄢˋ",
+            uncommittedSelections: ["ㄐㄧㄢˋ": ["鍵": 1]]
+        )
+
+        XCTAssertNotEqual(candidates.first?.text, "鍵")
+        XCTAssertEqual(
+            candidates.first { $0.text == "鍵" }?.userFrequency,
+            0
+        )
+    }
+
     func testPinnedLearningRecordOutranksOtherCandidates() throws {
         let learning = LearningSpy()
         learning.recordsByPronunciation["ㄨㄛˇ"] = [
