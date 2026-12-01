@@ -28,6 +28,7 @@ struct DictionaryCharacter: Equatable {
     let usageTier: Int
     let firstPartyPhraseCount: Int64
     let defaultSelectionCount: Int64
+    let isGeneralRepertoireAddition: Bool
 
     init(
         text: String,
@@ -35,7 +36,8 @@ struct DictionaryCharacter: Equatable {
         cnsPlane: Int = 1,
         usageTier: Int = 2,
         firstPartyPhraseCount: Int64 = 0,
-        defaultSelectionCount: Int64 = 0
+        defaultSelectionCount: Int64 = 0,
+        isGeneralRepertoireAddition: Bool = false
     ) {
         self.text = text
         self.sourceOrder = sourceOrder
@@ -43,6 +45,7 @@ struct DictionaryCharacter: Equatable {
         self.usageTier = usageTier
         self.firstPartyPhraseCount = firstPartyPhraseCount
         self.defaultSelectionCount = defaultSelectionCount
+        self.isGeneralRepertoireAddition = isGeneralRepertoireAddition
     }
 
     var character: String {
@@ -52,8 +55,14 @@ struct DictionaryCharacter: Equatable {
     /// CNS planes 1 and 2 are the standard's common and less-common everyday
     /// repertoires. Later planes contain rare, variant, administrative, and
     /// other specialized characters that are opt-in candidates.
+    static let generalCandidatePlanes = 1 ... 2
+
+    /// A later-plane character joins the default repertoire only when it is
+    /// listed in the reviewed first-party additions
+    /// (`Data/JiukongCharacters/general-repertoire.tsv`).
     var isInGeneralCandidateRepertoire: Bool {
-        (1 ... 2).contains(cnsPlane)
+        Self.generalCandidatePlanes.contains(cnsPlane)
+            || isGeneralRepertoireAddition
     }
 }
 
@@ -242,7 +251,7 @@ final class CharacterDictionary {
     static let resourceName = "JiukongZhuyin"
     static let resourceExtension = "sqlite3"
     static let applicationID: Int64 = 0x4A4B5A59
-    static let schemaVersion = 6
+    static let schemaVersion = 7
 
     private let database: SQLiteDatabase
 
@@ -289,6 +298,9 @@ final class CharacterDictionary {
             _ = try database.prepare(
                 "SELECT pronunciation_key, phrase, source_order, default_selection_count, unit_pattern FROM phrase_entries LIMIT 0"
             )
+            _ = try database.prepare(
+                "SELECT character FROM general_repertoire_additions LIMIT 0"
+            )
             _ = try database.prepare("SELECT value FROM metadata LIMIT 0")
         } catch {
             throw CharacterDictionaryError.invalidSchema(
@@ -308,11 +320,17 @@ final class CharacterDictionary {
     ) throws -> [DictionaryCharacter] {
         let statement = try database.prepare(
             """
-            SELECT character, source_order, cns_code, usage_tier,
-                   first_party_phrase_count, default_selection_count
-            FROM dictionary_entries
-            WHERE pronunciation = ?
-            ORDER BY source_order, character
+            SELECT entry.character, entry.source_order, entry.cns_code,
+                   entry.usage_tier, entry.first_party_phrase_count,
+                   entry.default_selection_count,
+                   EXISTS (
+                       SELECT 1
+                       FROM general_repertoire_additions AS addition
+                       WHERE addition.character = entry.character
+                   )
+            FROM dictionary_entries AS entry
+            WHERE entry.pronunciation = ?
+            ORDER BY entry.source_order, entry.character
             """
         )
         try statement.bind(pronunciation, at: 1)
@@ -327,7 +345,8 @@ final class CharacterDictionary {
                     cnsPlane: try cnsPlane(from: cnsCode),
                     usageTier: Int(statement.integer(at: 3)),
                     firstPartyPhraseCount: statement.integer(at: 4),
-                    defaultSelectionCount: statement.integer(at: 5)
+                    defaultSelectionCount: statement.integer(at: 5),
+                    isGeneralRepertoireAddition: statement.integer(at: 6) != 0
                 )
             )
         }
@@ -352,10 +371,10 @@ final class CharacterDictionary {
         return values
     }
 
-    /// The CNS plane 1/2 character repertoire used as the default Traditional
-    /// Chinese gate for other input engines. This keeps a phonetic data source
-    /// from silently introducing Simplified or specialist variants into the
-    /// normal candidate list.
+    /// The CNS plane 1/2 character repertoire, plus the reviewed first-party
+    /// additions, used as the default Traditional Chinese gate for other input
+    /// engines. This keeps a phonetic data source from silently introducing
+    /// Simplified or specialist variants into the normal candidate list.
     func generalCandidateCharacterTexts() throws -> Set<String> {
         let statement = try database.prepare(
             """
@@ -369,9 +388,18 @@ final class CharacterDictionary {
         while try statement.step() == .row {
             let character = try statement.text(at: 0)
             let cnsCode = try statement.text(at: 1)
-            if (1 ... 2).contains(try cnsPlane(from: cnsCode)) {
+            if DictionaryCharacter.generalCandidatePlanes.contains(
+                try cnsPlane(from: cnsCode)
+            ) {
                 values.insert(character)
             }
+        }
+
+        let additions = try database.prepare(
+            "SELECT character FROM general_repertoire_additions ORDER BY character"
+        )
+        while try additions.step() == .row {
+            values.insert(try additions.text(at: 0))
         }
         return values
     }

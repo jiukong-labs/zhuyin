@@ -12,6 +12,7 @@ private enum DictionaryBuilderCommandError: LocalizedError {
         [--frequency-common <MOE common character list>] \
         [--frequency-semi-common <MOE semi-common character list>] \
         [--heteronym-tiers <Jiukong heteronym tier TSV>] \
+        [--general-repertoire <Jiukong general-repertoire TSV>] \
         [--default-character-ranking <Jiukong default character ranking TSV>] \
         [--default-phrase-ranking <Jiukong default phrase ranking TSV>] \
         --output <SQLite database>
@@ -53,6 +54,7 @@ private func run() throws {
         "--frequency-common",
         "--frequency-semi-common",
         "--heteronym-tiers",
+        "--general-repertoire",
         "--default-character-ranking",
         "--default-phrase-ranking",
     ]
@@ -77,6 +79,7 @@ private func run() throws {
         commonCharacterTierURL: url("--frequency-common"),
         semiCommonCharacterTierURL: url("--frequency-semi-common"),
         heteronymTierURL: url("--heteronym-tiers"),
+        generalRepertoireSourceURL: url("--general-repertoire"),
         defaultCharacterRankingURL: url("--default-character-ranking"),
         defaultPhraseRankingURL: url("--default-phrase-ranking"),
         outputURL: url("--output")!
@@ -91,6 +94,7 @@ private func run() throws {
     print("  Excluded private-use rows: \(summary.statistics.excludedPrivateUseRowCount)")
     print("  Removed duplicate entries: \(summary.statistics.duplicateEntryCount)")
     print("  First-party character readings: \(summary.characterStatistics.entryCount)")
+    print("  First-party general-repertoire additions: \(summary.generalRepertoireAdditionCount)")
     print("  First-party phrase entries: \(summary.phraseStatistics.entryCount)")
     print("  First-party unique phrases: \(summary.phraseStatistics.uniquePhraseCount)")
     print("  MOE idiom entries: \(summary.idiomStatistics.entryCount)")

@@ -7,6 +7,7 @@ repository_root="${script_directory:h}"
 derived_data_path="${JIUKONG_DICTIONARY_DERIVED_DATA_PATH:-${repository_root}/.build/DictionaryBuilder}"
 source_directory="${repository_root}/Data/CNS11643/20260805"
 character_source="${repository_root}/Data/JiukongCharacters/characters.tsv"
+general_repertoire_source="${repository_root}/Data/JiukongCharacters/general-repertoire.tsv"
 phrase_source="${repository_root}/Data/JiukongPhrases/phrases.tsv"
 idiom_source="${repository_root}/Data/MOEIdioms/idioms.tsv"
 revised_dictionary_source="${repository_root}/Data/MOERevisedDictionary/four-character-phrases.tsv"
@@ -40,6 +41,7 @@ fi
   --frequency-common "${frequency_common_source}" \
   --frequency-semi-common "${frequency_semi_common_source}" \
   --heteronym-tiers "${heteronym_tier_source}" \
+  --general-repertoire "${general_repertoire_source}" \
   --default-character-ranking "${default_character_ranking_source}" \
   --default-phrase-ranking "${default_phrase_ranking_source}" \
   --output "${output_path}"

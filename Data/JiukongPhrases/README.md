@@ -43,3 +43,7 @@ explicitly asked to include, are documented in
 The 2026-11-30 follow-up owner user-phrase review and its 270 accepted
 additions, including 15 owner-requested brand and title names, are
 documented in [import-20261130.md](import-20261130.md).
+
+On 2026-12-01 the owner asked for the fish name 「鰟鮍」 (ㄆㄤˊ ㄆㄧ). It was
+added together with its two characters' general-repertoire entries in
+`Data/JiukongCharacters/general-repertoire.tsv`.

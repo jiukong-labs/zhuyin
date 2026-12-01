@@ -421,6 +421,42 @@ final class CharacterCandidateProviderTests: XCTestCase {
         )
     }
 
+    func testReviewedLaterPlaneCharactersNeedNoRareSetting() throws {
+        let provider = CharacterCandidateProvider(
+            dictionary: try makeDictionary()
+        )
+
+        XCTAssertTrue(
+            try provider.candidates(for: "ㄆㄤˊ").contains { $0.text == "鰟" }
+        )
+        XCTAssertTrue(
+            try provider.candidates(for: "ㄆㄧ").contains { $0.text == "鮍" }
+        )
+
+        var buffer = CompositionBuffer()
+        let readings = ["ㄆㄤˊ", "ㄆㄧ"]
+        var preview = ""
+        for reading in readings {
+            let candidates = try provider.candidates(
+                for: reading,
+                phraseQueries: buffer.phraseLookupQueries(appending: reading)
+            )
+            let session = try XCTUnwrap(CandidateSession(
+                pronunciation: reading, candidates: candidates
+            ))
+            preview = try XCTUnwrap(CompositionPresentation.make(
+                buffer: buffer, previewing: session.preferredCandidate
+            )).text
+            XCTAssertTrue(buffer.acceptCandidate(
+                session.preferredCandidate,
+                reason: session.commitReason(for: .implicitPassThrough)
+            ))
+        }
+
+        XCTAssertEqual(preview, "鰟鮍")
+        XCTAssertEqual(buffer.text, "鰟鮍")
+    }
+
     func testNarrowYiHeteronymsFollowEverydayYiCandidates() throws {
         let provider = CharacterCandidateProvider(dictionary: try makeDictionary())
         let texts = try provider.candidates(for: "ㄧˋ").map(\.text)

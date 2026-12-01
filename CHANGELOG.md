@@ -4,6 +4,13 @@ All notable changes to Jiukong Zhuyin will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Offer 「鰟」 and 「鮍」 without the rare-character setting, and add the fish
+  name 「鰟鮍」 (ㄆㄤˊ ㄆㄧ) to the lexicon. Reviewed CNS plane 3+ characters
+  that belong in ordinary writing are now listed in
+  `Data/JiukongCharacters/general-repertoire.tsv`.
+
 ## [0.1.44] - 2026-11-30
 
 ### Added

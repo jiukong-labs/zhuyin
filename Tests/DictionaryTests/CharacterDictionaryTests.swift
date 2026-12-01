@@ -87,6 +87,43 @@ final class CharacterDictionaryTests: XCTestCase {
         )
     }
 
+    func testReviewedLaterPlaneCharactersJoinTheGeneralRepertoire() throws {
+        let dictionary = try makeDictionary()
+
+        func entry(_ character: String, reading: String) throws -> DictionaryCharacter {
+            try XCTUnwrap(
+                try dictionary.candidateEntries(for: reading)
+                    .first(where: { $0.text == character })
+            )
+        }
+
+        // 鰟 is CNS plane 3 and 鮍 plane 5; both are listed in
+        // Data/JiukongCharacters/general-repertoire.tsv for 「鰟鮍」.
+        for (character, reading, plane) in [
+            ("鰟", "ㄆㄤˊ", 3),
+            ("鰟", "ㄈㄤˊ", 3),
+            ("鮍", "ㄆㄧ", 5),
+        ] {
+            let value = try entry(character, reading: reading)
+            XCTAssertEqual(value.cnsPlane, plane)
+            XCTAssertEqual(value.usageTier, 2)
+            XCTAssertTrue(value.isInGeneralCandidateRepertoire, character)
+        }
+        XCTAssertFalse(
+            try entry("嬷", reading: "ㄇㄚ").isInGeneralCandidateRepertoire
+        )
+        let general = try dictionary.generalCandidateCharacterTexts()
+        XCTAssertTrue(general.contains("鰟"))
+        XCTAssertTrue(general.contains("鮍"))
+        XCTAssertFalse(general.contains("嬷"))
+        XCTAssertTrue(
+            try dictionary.containsPhrase(
+                "鰟鮍",
+                pronunciationSequence: ["ㄆㄤˊ", "ㄆㄧ"]
+            )
+        )
+    }
+
     func testJianFourthToneContainsCommonHomophones() throws {
         let candidates = Set(
             try makeDictionary().candidates(for: "ㄐㄧㄢˋ")
@@ -362,8 +399,8 @@ final class CharacterDictionaryTests: XCTestCase {
             try dictionary.metadataValue(for: "first_party_character_entries"),
             "4"
         )
-        XCTAssertEqual(try dictionary.metadataValue(for: "phrase_entries"), "6373")
-        XCTAssertEqual(try dictionary.metadataValue(for: "unique_phrases"), "6331")
+        XCTAssertEqual(try dictionary.metadataValue(for: "phrase_entries"), "6374")
+        XCTAssertEqual(try dictionary.metadataValue(for: "unique_phrases"), "6332")
         XCTAssertEqual(
             try dictionary.metadataValue(for: "default_character_ranking_entries"),
             "804"
@@ -384,13 +421,13 @@ final class CharacterDictionaryTests: XCTestCase {
             try dictionary.metadataValue(
                 for: "first_party_attested_character_readings"
             ),
-            "2088"
+            "2090"
         )
         XCTAssertEqual(
             try dictionary.metadataValue(
                 for: "first_party_character_reading_attestations"
             ),
-            "14249"
+            "14251"
         )
         XCTAssertEqual(
             try dictionary.metadataValue(for: "phrase_dataset_name"),
@@ -407,6 +444,10 @@ final class CharacterDictionaryTests: XCTestCase {
         XCTAssertEqual(
             try dictionary.metadataValue(for: "frequency_tier_heteronym_overrides"),
             "3"
+        )
+        XCTAssertEqual(
+            try dictionary.metadataValue(for: "general_repertoire_additions"),
+            "2"
         )
         XCTAssertEqual(
             try dictionary.metadataValue(for: "sha256_Properties.zip"),

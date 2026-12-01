@@ -67,6 +67,123 @@ final class CNS11643ParserTests: XCTestCase {
         }
     }
 
+    func testPinnedGeneralRepertoireAdditionsAreLaterPlaneCharacters() throws {
+        let sourceURL = repositoryRoot
+            .appendingPathComponent("Data", isDirectory: true)
+            .appendingPathComponent("JiukongCharacters", isDirectory: true)
+            .appendingPathComponent("general-repertoire.tsv")
+        let sourceDirectory = repositoryRoot
+            .appendingPathComponent("Data", isDirectory: true)
+            .appendingPathComponent("CNS11643", isDirectory: true)
+            .appendingPathComponent("20260805", isDirectory: true)
+        let official = try CNS11643Parser.parse(
+            sourceDirectory: sourceDirectory,
+            manifest: try CNS11643Manifest.load(from: sourceDirectory)
+        )
+
+        let entries = try JiukongGeneralRepertoireParser.parse(
+            sourceURL: sourceURL
+        )
+
+        XCTAssertEqual(entries.map(\.character), ["鰟", "鮍"])
+        XCTAssertEqual(
+            try JiukongGeneralRepertoireResolver.resolve(
+                entries,
+                validatingAgainst: official
+            ),
+            ["鰟", "鮍"]
+        )
+    }
+
+    func testGeneralRepertoireParserRejectsInvalidRows() throws {
+        let invalidSources = [
+            "鰟 魚名\n",
+            "鰟鮍\t魚名\n",
+            "鰟\t\n",
+            "鰟\t   \n",
+            "鰟\t魚名\textra\n",
+            "鰟\t魚名\n鰟\t魚名\n",
+            "# comment only\n",
+        ]
+
+        for source in invalidSources {
+            let directory = FileManager.default.temporaryDirectory
+                .appendingPathComponent(UUID().uuidString, isDirectory: true)
+            try FileManager.default.createDirectory(
+                at: directory,
+                withIntermediateDirectories: true
+            )
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let sourceURL = directory
+                .appendingPathComponent("general-repertoire.tsv")
+            try Data(source.utf8).write(to: sourceURL)
+
+            XCTAssertThrowsError(
+                try JiukongGeneralRepertoireParser.parse(sourceURL: sourceURL),
+                "Unexpectedly accepted: \(source)"
+            )
+        }
+    }
+
+    func testGeneralRepertoireResolverRejectsUnknownAndRedundantCharacters() throws {
+        let dataset = CNS11643Dataset(
+            entries: [
+                DictionarySourceEntry(
+                    pronunciation: "ㄨㄛˇ",
+                    character: "我",
+                    cnsCode: "1-2121",
+                    sourceOrder: 0
+                ),
+                DictionarySourceEntry(
+                    pronunciation: "ㄆㄤˊ",
+                    character: "鰟",
+                    cnsCode: "3-5F2C",
+                    sourceOrder: 1
+                ),
+            ],
+            statistics: CNS11643Statistics(
+                phoneticRowCount: 2,
+                uniqueCNSCodeCount: 2,
+                excludedPrivateUseRowCount: 0,
+                duplicateEntryCount: 0,
+                dictionaryEntryCount: 2,
+                uniqueCharacterCount: 2,
+                pronunciationCount: 2,
+                multiPronunciationCharacterCount: 0
+            )
+        )
+
+        XCTAssertEqual(
+            try JiukongGeneralRepertoireResolver.resolve(
+                [JiukongGeneralRepertoireEntry(character: "鰟", note: "魚名")],
+                validatingAgainst: dataset
+            ),
+            ["鰟"]
+        )
+        XCTAssertThrowsError(
+            try JiukongGeneralRepertoireResolver.resolve(
+                [JiukongGeneralRepertoireEntry(character: "我", note: "常用")],
+                validatingAgainst: dataset
+            )
+        ) { error in
+            XCTAssertEqual(
+                error as? JiukongGeneralRepertoireResolverError,
+                .alreadyInGeneralRepertoire("我")
+            )
+        }
+        XCTAssertThrowsError(
+            try JiukongGeneralRepertoireResolver.resolve(
+                [JiukongGeneralRepertoireEntry(character: "鮍", note: "魚名")],
+                validatingAgainst: dataset
+            )
+        ) { error in
+            XCTAssertEqual(
+                error as? JiukongGeneralRepertoireResolverError,
+                .characterMissingFromDictionary("鮍")
+            )
+        }
+    }
+
     func testPinnedFirstPartyPhraseLexiconStatistics() throws {
         let sourceURL = repositoryRoot
             .appendingPathComponent("Data", isDirectory: true)
@@ -78,9 +195,9 @@ final class CNS11643ParserTests: XCTestCase {
         XCTAssertEqual(
             dataset.statistics,
             JiukongPhraseStatistics(
-                entryCount: 6_373,
-                uniquePhraseCount: 6_331,
-                pronunciationSequenceCount: 6_296
+                entryCount: 6_374,
+                uniquePhraseCount: 6_332,
+                pronunciationSequenceCount: 6_297
             )
         )
         XCTAssertEqual(dataset.entries.first?.phrase, "測試")
@@ -644,6 +761,66 @@ final class CNS11643ParserTests: XCTestCase {
         XCTAssertEqual(
             try dictionary.metadataValue(for: "sha256_source_phonetic.txt"),
             try sha256(of: fixture.directory.appendingPathComponent("phonetic.txt"))
+        )
+    }
+
+    func testBuilderStoresGeneralRepertoireAdditions() throws {
+        let fixture = try makeFixture(
+            mappings: "1-2121\t6211\n3-5F2C\t9C1F\n3-2121\t4E28\n",
+            phonetics: "1-2121\tㄨㄛˇ\n3-5F2C\tㄆㄤˊ\n3-5F2C\tㄈㄤˊ\n3-2121\tㄍㄨㄣˇ\n"
+        )
+        defer { try? FileManager.default.removeItem(at: fixture.directory) }
+        try writeManifest(
+            in: fixture.directory,
+            phoneticHash: sha256(
+                of: fixture.directory.appendingPathComponent("phonetic.txt")
+            ),
+            mappingHash: sha256(
+                of: fixture.directory.appendingPathComponent("mapping.txt")
+            )
+        )
+
+        let outputDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: outputDirectory,
+            withIntermediateDirectories: true
+        )
+        defer { try? FileManager.default.removeItem(at: outputDirectory) }
+        let additionsURL = outputDirectory
+            .appendingPathComponent("general-repertoire.tsv")
+        try Data("# test\n鰟\t魚名\n".utf8).write(to: additionsURL)
+        let outputURL = outputDirectory.appendingPathComponent("fixture.sqlite3")
+
+        let summary = try DictionaryDatabaseBuilder.build(
+            sourceDirectory: fixture.directory,
+            generalRepertoireSourceURL: additionsURL,
+            outputURL: outputURL
+        )
+        let dictionary = try CharacterDictionary(databaseURL: outputURL)
+
+        XCTAssertEqual(summary.generalRepertoireAdditionCount, 1)
+        XCTAssertEqual(
+            try dictionary.metadataValue(for: "general_repertoire_additions"),
+            "1"
+        )
+        for reading in ["ㄆㄤˊ", "ㄈㄤˊ"] {
+            let entry = try XCTUnwrap(
+                try dictionary.candidateEntries(for: reading).first
+            )
+            XCTAssertEqual(entry.text, "鰟")
+            XCTAssertEqual(entry.cnsPlane, 3)
+            XCTAssertTrue(entry.isGeneralRepertoireAddition)
+            XCTAssertTrue(entry.isInGeneralCandidateRepertoire)
+        }
+        let unlisted = try XCTUnwrap(
+            try dictionary.candidateEntries(for: "ㄍㄨㄣˇ").first
+        )
+        XCTAssertEqual(unlisted.text, "丨")
+        XCTAssertFalse(unlisted.isInGeneralCandidateRepertoire)
+        XCTAssertEqual(
+            try dictionary.generalCandidateCharacterTexts(),
+            ["我", "鰟"]
         )
     }
 

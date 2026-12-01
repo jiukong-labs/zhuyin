@@ -6,6 +6,7 @@ struct DictionaryBuildSummary {
     let outputURL: URL
     let statistics: CNS11643Statistics
     let characterStatistics: JiukongCharacterStatistics
+    let generalRepertoireAdditionCount: Int
     let phraseStatistics: JiukongPhraseStatistics
     let idiomStatistics: JiukongPhraseStatistics
     let revisedDictionaryStatistics: JiukongPhraseStatistics
@@ -231,6 +232,150 @@ enum JiukongCharacterMerger {
                     .count
             )
         )
+    }
+}
+
+/// One reviewed CNS plane 3+ character that Jiukong offers without the
+/// rare-character setting. See `Data/JiukongCharacters/README.md`.
+struct JiukongGeneralRepertoireEntry: Equatable {
+    let character: String
+    let note: String
+}
+
+enum JiukongGeneralRepertoireParserError: LocalizedError, Equatable {
+    case invalidTextEncoding(file: String)
+    case malformedLine(line: Int)
+    case invalidEntry(line: Int, reason: String)
+    case duplicateEntry(line: Int, character: String)
+    case emptyDataset
+
+    var errorDescription: String? {
+        switch self {
+        case let .invalidTextEncoding(file):
+            return "The Jiukong general-repertoire source is not valid UTF-8: \(file)"
+        case let .malformedLine(line):
+            return "Malformed Jiukong general-repertoire TSV row at line \(line)."
+        case let .invalidEntry(line, reason):
+            return "Invalid Jiukong general-repertoire entry at line \(line): \(reason)"
+        case let .duplicateEntry(line, character):
+            return "Duplicate Jiukong general-repertoire entry at line \(line): \(character)"
+        case .emptyDataset:
+            return "The Jiukong general-repertoire source produced an empty addition set."
+        }
+    }
+}
+
+enum JiukongGeneralRepertoireParser {
+    static func parse(sourceURL: URL) throws -> [JiukongGeneralRepertoireEntry] {
+        guard let source = try? String(contentsOf: sourceURL, encoding: .utf8) else {
+            throw JiukongGeneralRepertoireParserError.invalidTextEncoding(
+                file: sourceURL.lastPathComponent
+            )
+        }
+
+        var entries: [JiukongGeneralRepertoireEntry] = []
+        var characters: Set<String> = []
+        let lines = source.split(
+            separator: "\n",
+            omittingEmptySubsequences: false
+        )
+        for (offset, rawLine) in lines.enumerated() {
+            let lineNumber = offset + 1
+            let line = rawLine.last == "\r" ? rawLine.dropLast() : rawLine[...]
+            if line.isEmpty || line.first == "#" {
+                continue
+            }
+
+            let fields = line.split(
+                separator: "\t",
+                omittingEmptySubsequences: false
+            )
+            guard fields.count == 2 else {
+                throw JiukongGeneralRepertoireParserError.malformedLine(
+                    line: lineNumber
+                )
+            }
+
+            let character = String(fields[0])
+                .precomposedStringWithCanonicalMapping
+            let note = String(fields[1])
+                .trimmingCharacters(in: .whitespaces)
+            guard character.count == 1 else {
+                throw JiukongGeneralRepertoireParserError.invalidEntry(
+                    line: lineNumber,
+                    reason: "the text must contain exactly one character"
+                )
+            }
+            guard !note.isEmpty else {
+                throw JiukongGeneralRepertoireParserError.invalidEntry(
+                    line: lineNumber,
+                    reason: "every addition needs a review note"
+                )
+            }
+            guard characters.insert(character).inserted else {
+                throw JiukongGeneralRepertoireParserError.duplicateEntry(
+                    line: lineNumber,
+                    character: character
+                )
+            }
+            entries.append(
+                JiukongGeneralRepertoireEntry(character: character, note: note)
+            )
+        }
+
+        guard !entries.isEmpty else {
+            throw JiukongGeneralRepertoireParserError.emptyDataset
+        }
+        return entries
+    }
+}
+
+enum JiukongGeneralRepertoireResolverError: LocalizedError, Equatable {
+    case characterMissingFromDictionary(String)
+    case alreadyInGeneralRepertoire(String)
+
+    var errorDescription: String? {
+        switch self {
+        case let .characterMissingFromDictionary(character):
+            return "General-repertoire addition is not a dictionary character: \(character)"
+        case let .alreadyInGeneralRepertoire(character):
+            return "General-repertoire addition is already a CNS plane 1/2 character: \(character)"
+        }
+    }
+}
+
+enum JiukongGeneralRepertoireResolver {
+    /// Verifies each addition against the merged dictionary so a typo or a
+    /// redundant row fails the build instead of silently doing nothing.
+    static func resolve(
+        _ entries: [JiukongGeneralRepertoireEntry],
+        validatingAgainst dataset: CNS11643Dataset
+    ) throws -> [String] {
+        guard !entries.isEmpty else {
+            return []
+        }
+
+        let planesByCharacter = Dictionary(
+            grouping: dataset.entries,
+            by: \.character
+        ).mapValues { sourceEntries in
+            Set(sourceEntries.map { sourceEntry in
+                Int(sourceEntry.cnsCode.prefix(while: { $0 != "-" })) ?? 0
+            })
+        }
+        return try entries.map { entry in
+            guard let planes = planesByCharacter[entry.character] else {
+                throw JiukongGeneralRepertoireResolverError
+                    .characterMissingFromDictionary(entry.character)
+            }
+            guard !planes.isSubset(
+                of: Set(DictionaryCharacter.generalCandidatePlanes)
+            ) else {
+                throw JiukongGeneralRepertoireResolverError
+                    .alreadyInGeneralRepertoire(entry.character)
+            }
+            return entry.character
+        }
     }
 }
 
@@ -1160,6 +1305,7 @@ enum DictionaryDatabaseBuilder {
         commonCharacterTierURL: URL? = nil,
         semiCommonCharacterTierURL: URL? = nil,
         heteronymTierURL: URL? = nil,
+        generalRepertoireSourceURL: URL? = nil,
         defaultCharacterRankingURL: URL? = nil,
         defaultPhraseRankingURL: URL? = nil,
         outputURL: URL
@@ -1168,6 +1314,7 @@ enum DictionaryDatabaseBuilder {
             outputURL,
             sourceDirectory: sourceDirectory,
             characterSourceURL: characterSourceURL,
+            generalRepertoireSourceURL: generalRepertoireSourceURL,
             phraseSourceURL: phraseSourceURL,
             idiomSourceURL: idiomSourceURL,
             revisedDictionarySourceURL: revisedDictionarySourceURL,
@@ -1191,6 +1338,18 @@ enum DictionaryDatabaseBuilder {
             characterDataset,
             into: dataset
         )
+        let generalRepertoireAdditions: [String]
+        if let generalRepertoireSourceURL {
+            generalRepertoireAdditions = try JiukongGeneralRepertoireResolver
+                .resolve(
+                    JiukongGeneralRepertoireParser.parse(
+                        sourceURL: generalRepertoireSourceURL
+                    ),
+                    validatingAgainst: mergedDataset
+                )
+        } else {
+            generalRepertoireAdditions = []
+        }
 
         let characterTiers: [String: Int]
         let characterTierStatistics: JiukongFrequencyTierStatistics
@@ -1272,6 +1431,7 @@ enum DictionaryDatabaseBuilder {
                 manifest: manifest,
                 dataset: mergedDataset,
                 characterDataset: characterDataset,
+                generalRepertoireAdditions: generalRepertoireAdditions,
                 phraseDataset: combinedPhraseDataset,
                 phraseStatistics: phraseDataset.statistics,
                 idiomStatistics: idiomDataset.statistics,
@@ -1295,6 +1455,7 @@ enum DictionaryDatabaseBuilder {
             outputURL: outputURL,
             statistics: mergedDataset.statistics,
             characterStatistics: characterDataset.statistics,
+            generalRepertoireAdditionCount: generalRepertoireAdditions.count,
             phraseStatistics: phraseDataset.statistics,
             idiomStatistics: idiomDataset.statistics,
             revisedDictionaryStatistics: revisedDictionaryDataset.statistics,
@@ -1309,6 +1470,7 @@ enum DictionaryDatabaseBuilder {
         manifest: CNS11643Manifest,
         dataset: CNS11643Dataset,
         characterDataset: JiukongCharacterDataset,
+        generalRepertoireAdditions: [String],
         phraseDataset: JiukongPhraseDataset,
         phraseStatistics: JiukongPhraseStatistics,
         idiomStatistics: JiukongPhraseStatistics,
@@ -1367,6 +1529,10 @@ enum DictionaryDatabaseBuilder {
                 default_selection_count INTEGER NOT NULL
                     CHECK(default_selection_count >= 0),
                 PRIMARY KEY (pronunciation, character)
+            ) WITHOUT ROWID;
+
+            CREATE TABLE general_repertoire_additions (
+                character TEXT PRIMARY KEY
             ) WITHOUT ROWID;
 
             CREATE TABLE phrase_entries (
@@ -1431,6 +1597,20 @@ enum DictionaryDatabaseBuilder {
                 try insertEntry.reset()
             }
 
+            let insertAddition = try database.prepare(
+                "INSERT INTO general_repertoire_additions (character) VALUES (?)"
+            )
+            for character in generalRepertoireAdditions {
+                try insertAddition.bind(character, at: 1)
+                guard try insertAddition.step() == .done else {
+                    throw SQLiteDatabaseError.operation(
+                        sql: "INSERT INTO general_repertoire_additions",
+                        message: "unexpected row result"
+                    )
+                }
+                try insertAddition.reset()
+            }
+
             let insertPhrase = try database.prepare(
                 """
                 INSERT INTO phrase_entries (
@@ -1470,6 +1650,7 @@ enum DictionaryDatabaseBuilder {
                 manifest: manifest,
                 statistics: dataset.statistics,
                 characterStatistics: characterDataset.statistics,
+                generalRepertoireAdditionCount: generalRepertoireAdditions.count,
                 phraseStatistics: phraseStatistics,
                 idiomStatistics: idiomStatistics,
                 revisedDictionaryStatistics: revisedDictionaryStatistics,
@@ -1524,6 +1705,7 @@ enum DictionaryDatabaseBuilder {
         manifest: CNS11643Manifest,
         statistics: CNS11643Statistics,
         characterStatistics: JiukongCharacterStatistics,
+        generalRepertoireAdditionCount: Int,
         phraseStatistics: JiukongPhraseStatistics,
         idiomStatistics: JiukongPhraseStatistics,
         revisedDictionaryStatistics: JiukongPhraseStatistics,
@@ -1552,6 +1734,9 @@ enum DictionaryDatabaseBuilder {
             "first_party_character_entries": String(characterStatistics.entryCount),
             "first_party_unique_characters": String(characterStatistics.uniqueCharacterCount),
             "first_party_character_transformation": "Validated original TSV rows; reused each character's pinned CNS code and source position; rejected duplicate CNS readings.",
+            "general_repertoire_dataset_name": "Jiukong first-party general-repertoire additions",
+            "general_repertoire_additions": String(generalRepertoireAdditionCount),
+            "general_repertoire_transformation": "Validated original TSV rows; each listed character must already be a dictionary character with a CNS code outside planes 1-2. Listed characters are offered without the rare-character setting for every reading; their CNS code, source position, and usage tier are unchanged.",
             "phrase_dataset_name": "Jiukong first-party phrase lexicon",
             "phrase_entries": String(phraseStatistics.entryCount),
             "phrase_pronunciation_sequences": String(
@@ -1605,6 +1790,7 @@ enum DictionaryDatabaseBuilder {
         _ outputURL: URL,
         sourceDirectory: URL,
         characterSourceURL: URL?,
+        generalRepertoireSourceURL: URL?,
         phraseSourceURL: URL?,
         idiomSourceURL: URL?,
         revisedDictionarySourceURL: URL?,
@@ -1678,6 +1864,7 @@ enum DictionaryDatabaseBuilder {
         }
 
         for (name, sourceURL) in [
+            ("general-repertoire source file", generalRepertoireSourceURL),
             ("default character-ranking source file", defaultCharacterRankingURL),
             ("default phrase-ranking source file", defaultPhraseRankingURL),
         ] {
