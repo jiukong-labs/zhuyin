@@ -4,6 +4,8 @@ All notable changes to Jiukong Zhuyin will be documented in this file.
 
 ## [Unreleased]
 
+## [0.1.45] - 2026-12-01
+
 ### Added
 
 - Offer 「鰟」 and 「鮍」 without the rare-character setting, and add the fish
