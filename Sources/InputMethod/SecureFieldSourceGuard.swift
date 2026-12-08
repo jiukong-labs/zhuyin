@@ -81,7 +81,9 @@ final class SecureFieldSourceGuard {
             to: mode(forSourceID: sourceID),
             sourceID: sourceID,
             secureInput: secureInput,
-            at: ProcessInfo.processInfo.systemUptime
+            at: ProcessInfo.processInfo.systemUptime,
+            selectedByJiukong: InputSourceRegistrar.consumeOwnSelection(of: sourceID),
+            contextID: activeContextID
         )
         if restorer.isWaiting, !wasWaiting {
             jiukongShiftTrace(

@@ -431,6 +431,202 @@ final class SecureFieldSourceRestorerTests: XCTestCase {
         XCTAssertFalse(restorer.isWaiting)
     }
 
+    // MARK: macOS selecting Jiukong English itself
+
+    /// macOS picked the ASCII-capable Jiukong English for a Chrome password
+    /// field straight from Chinese, as traced on 2026-12-08.
+    private func switchedStraightToJiukongEnglish(
+        secureInput: SecureInput? = nil
+    ) -> SecureFieldSourceRestorer {
+        var restorer = SecureFieldSourceRestorer(selectedMode: .chinese)
+        restorer.noteJiukongTyping(off)
+        XCTAssertEqual(
+            restorer.sourceChanged(
+                to: .english,
+                sourceID: jiukongEnglish,
+                secureInput: secureInput ?? chromeField,
+                at: 100,
+                contextID: "password"
+            ),
+            .none
+        )
+        XCTAssertTrue(restorer.isWaiting)
+        return restorer
+    }
+
+    func testDirectSwitchToJiukongEnglishRestoresAfterLeavingThePasswordFieldsApp() {
+        // Chrome kept secure input on after the user moved to VS Code, which
+        // stayed in English until the user pressed Shift.
+        var restorer = switchedStraightToJiukongEnglish()
+        let inVSCode = held(by: chrome, front: vscode)
+
+        XCTAssertEqual(
+            restorer.poll(secureInput: chromeField, currentSourceID: jiukongEnglish, at: 105),
+            .none
+        )
+        XCTAssertEqual(
+            restorer.poll(secureInput: inVSCode, currentSourceID: jiukongEnglish, at: 106),
+            .none
+        )
+        XCTAssertEqual(
+            restorer.poll(secureInput: inVSCode, currentSourceID: jiukongEnglish, at: 106 + delay + 0.01),
+            .restore(.chinese)
+        )
+        XCTAssertFalse(restorer.isWaiting)
+    }
+
+    func testDirectSwitchToJiukongEnglishRestoresWhenTheFieldEnds() {
+        var restorer = switchedStraightToJiukongEnglish()
+
+        XCTAssertEqual(
+            restorer.poll(secureInput: off, currentSourceID: jiukongEnglish, at: 110),
+            .none
+        )
+        XCTAssertEqual(
+            restorer.poll(secureInput: off, currentSourceID: jiukongEnglish, at: 110 + delay + 0.01),
+            .restore(.chinese)
+        )
+    }
+
+    func testDirectSwitchConfirmedJustAfterTheChange() {
+        var restorer = switchedStraightToJiukongEnglish(secureInput: off)
+
+        XCTAssertEqual(
+            restorer.poll(secureInput: chromeField, currentSourceID: jiukongEnglish, at: 100.2),
+            .none
+        )
+        XCTAssertEqual(
+            restorer.poll(secureInput: off, currentSourceID: jiukongEnglish, at: 101),
+            .none
+        )
+        XCTAssertEqual(
+            restorer.poll(secureInput: off, currentSourceID: jiukongEnglish, at: 101 + delay + 0.01),
+            .restore(.chinese)
+        )
+    }
+
+    func testDirectSwitchTriesTheOriginalModeInANewTextContext() {
+        var restorer = switchedStraightToJiukongEnglish()
+
+        XCTAssertEqual(
+            restorer.noteJiukongActivated(
+                chromeField,
+                contextID: "password",
+                currentSourceID: jiukongEnglish,
+                at: 101
+            ),
+            .none
+        )
+        XCTAssertEqual(
+            restorer.noteJiukongActivated(
+                chromeField,
+                contextID: "ordinary-text",
+                currentSourceID: jiukongEnglish,
+                at: 101
+            ),
+            .tryRestore(.chinese)
+        )
+    }
+
+    func testChoosingJiukongEnglishOutsideAPasswordFieldIsLeftAlone() {
+        var restorer = switchedStraightToJiukongEnglish(secureInput: off)
+        let window = SecureFieldSourceRestorer.confirmationWindow
+
+        XCTAssertEqual(
+            restorer.noteJiukongActivated(
+                off,
+                contextID: "ordinary-text",
+                currentSourceID: jiukongEnglish,
+                at: 100 + window + 0.01
+            ),
+            .none
+        )
+        XCTAssertEqual(
+            restorer.poll(secureInput: off, currentSourceID: jiukongEnglish, at: 100 + window + 0.01),
+            .dismissed
+        )
+        XCTAssertFalse(restorer.isWaiting)
+    }
+
+    func testChoosingJiukongEnglishWhileAnotherAppHoldsSecureInputIsLeftAlone() {
+        // Chrome kept secure input after the user left it; choosing English
+        // in VS Code from the input menu is not Chrome's password field.
+        let inVSCode = held(by: chrome, front: vscode)
+        var restorer = switchedStraightToJiukongEnglish(secureInput: inVSCode)
+        let window = SecureFieldSourceRestorer.confirmationWindow
+
+        XCTAssertEqual(
+            restorer.poll(secureInput: inVSCode, currentSourceID: jiukongEnglish, at: 100 + window + 0.01),
+            .dismissed
+        )
+        XCTAssertFalse(restorer.isWaiting)
+    }
+
+    func testJiukongsOwnSwitchToEnglishIsNotWatched() {
+        var restorer = SecureFieldSourceRestorer(selectedMode: .chinese)
+        restorer.noteJiukongTyping(off)
+
+        XCTAssertEqual(
+            restorer.sourceChanged(
+                to: .english,
+                sourceID: jiukongEnglish,
+                secureInput: chromeField,
+                at: 100,
+                selectedByJiukong: true
+            ),
+            .none
+        )
+        XCTAssertFalse(restorer.isWaiting)
+    }
+
+    func testDirectSwitchUnderSecureKeyboardEntryIsTheUsers() {
+        var restorer = SecureFieldSourceRestorer(selectedMode: .chinese)
+        restorer.noteJiukongTyping(held(by: terminal, front: terminal))
+
+        XCTAssertEqual(
+            restorer.sourceChanged(
+                to: .english,
+                sourceID: jiukongEnglish,
+                secureInput: held(by: terminal, front: terminal),
+                at: 100
+            ),
+            .notWatched
+        )
+        XCTAssertFalse(restorer.isWaiting)
+    }
+
+    func testShiftBackToChineseEndsTheDirectSwitchWatch() {
+        var restorer = switchedStraightToJiukongEnglish()
+
+        XCTAssertEqual(
+            restorer.sourceChanged(
+                to: .chinese,
+                sourceID: "jiukong.Jiukong",
+                secureInput: chromeField,
+                at: 101,
+                selectedByJiukong: true
+            ),
+            .superseded
+        )
+        XCTAssertFalse(restorer.isWaiting)
+    }
+
+    func testEnglishToEnglishIsNotADisplacement() {
+        var restorer = SecureFieldSourceRestorer(selectedMode: .english)
+        restorer.noteJiukongTyping(off)
+
+        XCTAssertEqual(
+            restorer.sourceChanged(
+                to: .english,
+                sourceID: jiukongEnglish,
+                secureInput: chromeField,
+                at: 100
+            ),
+            .none
+        )
+        XCTAssertFalse(restorer.isWaiting)
+    }
+
     func testSecureInputLeftOnTooLongGivesUp() {
         var restorer = displacedByPasswordField()
         let limit = SecureFieldSourceRestorer.maximumWait

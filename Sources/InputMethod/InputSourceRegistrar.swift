@@ -217,6 +217,25 @@ enum InputSourceRegistrar {
         guard status == noErr else {
             throw InputSourceRegistrationError.selectionFailed(status)
         }
+        lastSelection = (identifier, ProcessInfo.processInfo.systemUptime)
+    }
+
+    /// How long after Jiukong selects a mode the change notification for it
+    /// may still arrive.
+    private static let selectionNoticeWindow: TimeInterval = 1
+    private static var lastSelection: (identifier: String, time: TimeInterval)?
+
+    /// Whether Jiukong itself just selected this source, so a change to it is
+    /// not macOS acting on its own. Answers true once per selection.
+    static func consumeOwnSelection(of identifier: String?) -> Bool {
+        guard let selection = lastSelection,
+              selection.identifier == identifier,
+              ProcessInfo.processInfo.systemUptime - selection.time
+                <= selectionNoticeWindow else {
+            return false
+        }
+        lastSelection = nil
+        return true
     }
 
     /// Enables a mode that an update added after the user enabled Jiukong.

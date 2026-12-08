@@ -14,6 +14,12 @@ All notable changes to Jiukong Zhuyin will be documented in this file.
   switch. Jiukong now counts presses from the keys, buttons and modifiers
   actually held every 15 ms. A replay of 15 minutes of real typing found
   every chord still rejected and three dropped taps recovered.
+- Restore the previous mode after a password field when macOS selects
+  Jiukong English for it directly, not only when it first selects ABC.
+  Leaving a Chrome login page for VS Code no longer stays in English until
+  Shift is pressed. Jiukong's own switches to English, and Jiukong English
+  chosen from the input menu while another app keeps secure input, are left
+  alone.
 
 ## [0.1.45] - 2026-12-01
 

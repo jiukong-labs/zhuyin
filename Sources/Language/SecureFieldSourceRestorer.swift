@@ -15,6 +15,14 @@ import Foundation
 /// Chrome can keep secure input on after the user has moved to another app,
 /// so the password field also counts as ended once an app other than the
 /// one holding it is in front.
+///
+/// Since Jiukong English is ASCII-capable, macOS can also pick it for the
+/// password field straight from Chinese, without ABC in between. On
+/// 2026-12-08 that left VS Code in English after a Chrome password field
+/// until the user pressed Shift. That switch is watched the same way, but
+/// only when the password field is in front: Jiukong's own selections and a
+/// choice from the input menu, made while another app holds secure input,
+/// stay as chosen.
 struct SecureFieldSourceRestorer {
     /// How long after the switch secure input may still turn on for the
     /// switch to count as the password field's.
@@ -81,6 +89,8 @@ struct SecureFieldSourceRestorer {
         var sourceID: String?
         var startedAt: TimeInterval
         var confirmed: Bool
+        /// Only secure input held by the app in front confirms this one.
+        var requiresFieldInFront = false
         /// The app that held secure input while it was in front.
         var fieldAppPID: pid_t?
         var fieldEndedAt: TimeInterval?
@@ -147,6 +157,7 @@ struct SecureFieldSourceRestorer {
             secureInputWhileTyping = false
         }
         guard var displacement,
+              displacement.confirmed,
               displacement.sourceID == currentSourceID,
               let englishSelectedAt = displacement.englishSelectedAt,
               now - englishSelectedAt >= Self.activationRestoreDelay else {
@@ -160,12 +171,16 @@ struct SecureFieldSourceRestorer {
         return .tryRestore(displacement.mode)
     }
 
-    /// `mode` is nil for a source other than Jiukong.
+    /// `mode` is nil for a source other than Jiukong. `selectedByJiukong`
+    /// reports a change Jiukong itself asked for. `contextID` names the text
+    /// context active at the change.
     mutating func sourceChanged(
         to mode: LanguageMode?,
         sourceID: String?,
         secureInput: SecureInput,
-        at now: TimeInterval
+        at now: TimeInterval,
+        selectedByJiukong: Bool = false,
+        contextID: String? = nil
     ) -> Outcome {
         let previous = selectedMode
         selectedMode = mode
@@ -182,6 +197,15 @@ struct SecureFieldSourceRestorer {
                 return endWaiting(.superseded)
             }
             return displacement.sourceID == sourceID ? .none : endWaiting(.superseded)
+        }
+        if mode == .english, previous == .chinese, !selectedByJiukong {
+            return watchSwitchToEnglish(
+                from: .chinese,
+                sourceID: sourceID,
+                secureInput: secureInput,
+                at: now,
+                contextID: contextID
+            )
         }
         if mode != nil {
             return .none
@@ -215,7 +239,10 @@ struct SecureFieldSourceRestorer {
             return endWaiting(.superseded)
         }
         if !displacement.confirmed {
-            guard secureInput.enabled else {
+            let confirms = displacement.requiresFieldInFront
+                ? secureInput.heldByFrontmostApp
+                : secureInput.enabled
+            guard confirms else {
                 if now - displacement.startedAt > Self.confirmationWindow {
                     return endWaiting(.dismissed)
                 }
@@ -257,6 +284,34 @@ struct SecureFieldSourceRestorer {
     /// left the password field.
     mutating func noteEnglishSelectionContext(_ contextID: String?) {
         displacement?.englishContextID = contextID
+    }
+
+    /// macOS selected Jiukong English itself, as it can for a password
+    /// field. Watch it like a switch to ABC that Jiukong English then
+    /// replaced, so the field's end restores the previous mode.
+    private mutating func watchSwitchToEnglish(
+        from previous: LanguageMode,
+        sourceID: String?,
+        secureInput: SecureInput,
+        at now: TimeInterval,
+        contextID: String?
+    ) -> Outcome {
+        guard !secureInputWhileTyping else {
+            return .notWatched
+        }
+        var displacement = Displacement(
+            mode: previous,
+            sourceID: sourceID,
+            startedAt: now,
+            confirmed: secureInput.heldByFrontmostApp,
+            requiresFieldInFront: true,
+            englishRequested: true,
+            englishSelectedAt: now,
+            englishContextID: contextID
+        )
+        displacement.noteFieldApp(secureInput)
+        self.displacement = displacement
+        return .none
     }
 
     private mutating func preferEnglishIfConfirmed() -> Outcome {
