@@ -4,6 +4,8 @@ All notable changes to Jiukong Zhuyin will be documented in this file.
 
 ## [Unreleased]
 
+## [0.1.46] - 2026-12-08
+
 ### Fixed
 
 - Recognize a lone Shift tap again on macOS 27.2 and later. From that
