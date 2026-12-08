@@ -610,26 +610,20 @@ final class InputController: IMKInputController {
         inputClient: any IMKTextInput
     ) -> Bool {
         // A forwarded event may describe a press that has already ended.
-        // Read the physical state between counter reads so a modifier change
-        // during the snapshot cannot manufacture a release identity.
-        let modifierCountBefore = CGEventSource.counterForEventType(
-            .combinedSessionState, eventType: .flagsChanged
-        )
-        let physicalShiftIsPressed = Self.systemShiftIsPressed()
-        let modifierCountAfter = CGEventSource.counterForEventType(
-            .combinedSessionState, eventType: .flagsChanged
-        )
+        // The counts and the physical Shift state come from one reading, the
+        // same one polling would take, so the release identity recorded here
+        // matches polling's. WindowServer's own counters advance only every
+        // half second from macOS 27.2: a key typed before the press could
+        // turn a tap into a chord, and a key typed during it could go unseen.
+        let physicalInput = ClientDeliveryFallback.shared.physicalInputNow()
         let shouldToggle = shiftToggleController.handleFlagsChanged(
             keyCode: event.keyCode,
             modifierFlags: event.modifierFlags,
             preference: preferences.current.shiftKeyPreference,
-            systemKeyDownEventCount: CGEventSource.counterForEventType(
-                .combinedSessionState,
-                eventType: .keyDown
-            ),
-            systemFlagsChangedEventCount: modifierCountBefore == modifierCountAfter
-                ? modifierCountAfter : nil,
-            systemShiftIsPressed: physicalShiftIsPressed,
+            systemKeyDownEventCount: physicalInput?.keyPresses,
+            systemFlagsChangedEventCount: physicalInput?.modifierChanges,
+            systemShiftIsPressed: physicalInput?.shiftIsPressed
+                ?? Self.systemShiftIsPressed(),
             eventTimestamp: event.timestamp
         )
         jiukongShiftTrace(

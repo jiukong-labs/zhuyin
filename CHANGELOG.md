@@ -4,6 +4,17 @@ All notable changes to Jiukong Zhuyin will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Recognize a lone Shift tap again on macOS 27.2 and later. From that
+  release, the system's key counters and last-key times only advance every
+  half second, so Jiukong often took a tap for a Shift chord: in VS Code a
+  tap the app did not hand over was never recovered, leaving Chinese stuck
+  until focus moved, and in any app an ordinary tap occasionally did not
+  switch. Jiukong now counts presses from the keys, buttons and modifiers
+  actually held every 15 ms. A replay of 15 minutes of real typing found
+  every chord still rejected and three dropped taps recovered.
+
 ## [0.1.45] - 2026-12-01
 
 ### Added

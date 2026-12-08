@@ -472,6 +472,46 @@ final class ShiftToggleArbiterTests: XCTestCase {
         XCTAssertFalse(conclude(tap, on: &arbiter))
     }
 
+    // MARK: Times read from instantaneous state (macOS 27.2)
+
+    /// Polling now dates each edge by the reading before it was seen, so a
+    /// client's exact edge trails the polled one by up to one interval.
+    func testClientTapPairsWithPolledEdgesUpToOneIntervalEarlier() {
+        let window = SystemShiftTapDetector.maximumEdgeWindow
+        for lag in [0, 0.008, window] {
+            var arbiter = ShiftToggleArbiter()
+            let polled = makeTap(press: 50, release: 50.09, releaseCounter: 2)
+            let client = makeTap(press: 50 + lag, release: 50.09 + lag)
+
+            arbiter.fallbackObserved(polled)
+            XCTAssertTrue(conclude(client, on: &arbiter), "lag \(lag)")
+            XCTAssertEqual(arbiter.dueFallbackTaps(now: 50.3), [], "lag \(lag)")
+        }
+    }
+
+    func testPolledTapAfterTheClientSwitchedDoesNotSwitchAgain() {
+        let window = SystemShiftTapDetector.maximumEdgeWindow
+        var arbiter = ShiftToggleArbiter()
+        let client = makeTap(press: 50.03, release: 50.09 + window)
+        let polled = makeTap(press: 50, release: 50.09, releaseCounter: 2)
+
+        XCTAssertTrue(conclude(client, on: &arbiter))
+        arbiter.fallbackObserved(polled)
+        XCTAssertEqual(arbiter.dueFallbackTaps(now: 50.3), [])
+    }
+
+    func testCounterOnlyClientRejectionIsRecoveredByThePolledTap() {
+        // From macOS 27.2 a key typed before the press could reach
+        // WindowServer's counter during the hold and reject a real tap.
+        var arbiter = ShiftToggleArbiter()
+        let client = makeTap(press: 50.004, release: 50.093)
+        let polled = makeTap(press: 50, release: 50.09, releaseCounter: 2)
+
+        XCTAssertTrue(conclude(client, allowingRecovery: true, on: &arbiter))
+        arbiter.fallbackObserved(polled)
+        XCTAssertEqual(arbiter.dueFallbackTaps(now: 50.3), [polled])
+    }
+
     private func makeTap(
         side: ShiftKeySide = .left,
         press: TimeInterval? = nil,

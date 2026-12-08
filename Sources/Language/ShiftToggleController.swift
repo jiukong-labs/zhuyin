@@ -77,8 +77,8 @@ struct ShiftToggleController {
     private var toggleCandidate: ShiftKeySide?
     private var wasInterrupted = false
     /// Some clients deliver a Shift release to the input method before the
-    /// key-down event for the Shift chord. Sampling WindowServer's monotonic
-    /// event counter at both edges can reject that chord, but a delayed
+    /// key-down event for the Shift chord. Sampling a monotonic physical
+    /// key-press count at both edges can reject that chord, but a delayed
     /// release callback can also see keys typed after release. Keep that
     /// ambiguous rejection separate from a chord observed by this tracker.
     private var keyDownEventCountAtPress: UInt32?

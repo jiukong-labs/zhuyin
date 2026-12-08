@@ -12,6 +12,11 @@ import Carbon
 /// which needs no extra permission. It switches the language for Shift taps
 /// the event path never concluded, and re-attaches a client that went silent
 /// after a switch to Chinese.
+///
+/// Only instantaneous key, button and modifier states are read: macOS 27.2
+/// batches WindowServer's event counters and last-event times into half
+/// seconds, too coarse to tell a Shift tap from a chord.
+/// `PhysicalInputTracker` counts presses from the states instead.
 final class ClientDeliveryFallback {
     static let shared = ClientDeliveryFallback()
 
@@ -20,6 +25,7 @@ final class ClientDeliveryFallback {
     static let pollingInterval: TimeInterval = 0.015
 
     private let preferences = PreferencesController.shared
+    private var inputTracker = PhysicalInputTracker()
     private var shiftTapDetector = SystemShiftTapDetector()
     private var arbiter = ShiftToggleArbiter()
     private var silentClientDetector = SilentClientDetector()
@@ -186,6 +192,7 @@ final class ClientDeliveryFallback {
             return
         }
 
+        inputTracker.reset()
         shiftTapDetector.reset()
         arbiter.cancelPendingTaps()
         // An agent app without a key window is a candidate for App Nap, which
@@ -214,6 +221,7 @@ final class ClientDeliveryFallback {
             ProcessInfo.processInfo.endActivity(activity)
         }
         activity = nil
+        inputTracker.reset()
         shiftTapDetector.reset()
         arbiter.cancelPendingTaps()
         silentClientDetector.stopWatching()
@@ -227,12 +235,30 @@ final class ClientDeliveryFallback {
         jiukongShiftTrace("fallback polling stopped")
     }
 
-    private func poll() {
+    /// The physical input the event path judges a forwarded Shift edge by,
+    /// read now and counted the same way polling counts it, so a release
+    /// identity the event path records matches the one polling recorded.
+    /// Nil while polling is stopped.
+    func physicalInputNow() -> PhysicalInputSnapshot? {
+        precondition(Thread.isMainThread)
+        guard timer != nil else {
+            return nil
+        }
         let now = ProcessInfo.processInfo.systemUptime
-        let previousPoll = lastPollTime
-        recordCadence(now: now)
-        let flags = CGEventSource.flagsState(Self.eventState)
-        let sample = Self.sampleKeyboard(now: now, flags: flags)
+        let (sample, reading) = observeInput(now: now)
+        return PhysicalInputSnapshot(
+            keyPresses: sample.keyDownCount,
+            modifierChanges: sample.flagsChangedCount,
+            shiftIsPressed: reading.modifierFlags & PhysicalInputTracker.shiftBit != 0
+        )
+    }
+
+    /// Reads the input state now and hands any completed tap to the arbiter.
+    private func observeInput(
+        now: TimeInterval
+    ) -> (SystemKeyboardSample, PhysicalInputReading) {
+        let reading = Self.readPhysicalInput(at: now)
+        let sample = inputTracker.ingest(reading)
 
         if let tap = shiftTapDetector.ingest(sample) {
             jiukongShiftTrace(
@@ -249,12 +275,21 @@ final class ClientDeliveryFallback {
                     + " release=\(String(format: "%.4f", sample.lastModifierChangeTime))"
             )
         }
+        return (sample, reading)
+    }
+
+    private func poll() {
+        let now = ProcessInfo.processInfo.systemUptime
+        let previousPoll = lastPollTime
+        recordCadence(now: now)
+        let (sample, reading) = observeInput(now: now)
+
         if let controller = activeController {
             applyFallbackTaps(arbiter.dueFallbackTaps(now: now), to: controller)
         }
 
         let wasWatching = silentClientDetector.isWatching
-        notePlainKeyDowns(in: sample, flags: flags, now: now)
+        notePlainKeyDowns(in: sample, modifierFlags: reading.modifierFlags)
         if silentClientDetector.shouldReattach(
             now: now,
             lastPlainKeyDown: lastPlainKeyDown,
@@ -329,19 +364,15 @@ final class ClientDeliveryFallback {
     /// keys the client should have handed over.
     private func notePlainKeyDowns(
         in sample: SystemKeyboardSample,
-        flags: CGEventFlags,
-        now: TimeInterval
+        modifierFlags: UInt64
     ) {
         defer { lastKeyDownCount = sample.keyDownCount }
         guard let lastKeyDownCount,
               sample.keyDownCount != lastKeyDownCount,
-              flags.intersection([.maskCommand, .maskControl]).isEmpty else {
+              modifierFlags & PhysicalInputTracker.commandOrControlBits == 0 else {
             return
         }
-        lastPlainKeyDown = now - CGEventSource.secondsSinceLastEventType(
-            Self.eventState,
-            eventType: .keyDown
-        )
+        lastPlainKeyDown = inputTracker.lastKeyPressTime
     }
 
     private static let eventState = CGEventSourceStateID.combinedSessionState
@@ -350,44 +381,36 @@ final class ClientDeliveryFallback {
     /// key events the client already sent may still be waiting to be handled.
     private static let busyMainThreadGap: TimeInterval = 0.05
 
-    private static func sampleKeyboard(
-        now: TimeInterval,
-        flags: CGEventFlags
-    ) -> SystemKeyboardSample {
-        let state = eventState
-        let otherModifiers: CGEventFlags = [
-            .maskCommand,
-            .maskControl,
-            .maskAlternate,
-            .maskSecondaryFn
-        ]
-        let mouseDownCount = [
-            CGEventType.leftMouseDown,
-            .rightMouseDown,
-            .otherMouseDown
-        ].reduce(UInt32(0)) {
-            $0 &+ CGEventSource.counterForEventType(state, eventType: $1)
-        }
+    /// Modifier keys, whose state the modifier flags already carry: both
+    /// Command, Shift, Option and Control keys, Caps Lock and Fn.
+    private static let modifierKeyCodes = Set(0x36...0x3F)
 
-        // `CGEventSource.keyState` reports either Shift as the left one, so
-        // the side comes from the device-dependent flag bits instead.
-        return SystemKeyboardSample(
-            lastModifierChangeTime: now - CGEventSource.secondsSinceLastEventType(
-                state,
-                eventType: .flagsChanged
-            ),
-            leftShiftDown: flags.rawValue & UInt64(NX_DEVICELSHIFTKEYMASK) != 0,
-            rightShiftDown: flags.rawValue & UInt64(NX_DEVICERSHIFTKEYMASK) != 0,
-            otherModifierDown: !flags.intersection(otherModifiers).isEmpty,
-            keyDownCount: CGEventSource.counterForEventType(
-                state,
-                eventType: .keyDown
-            ),
-            mouseDownCount: mouseDownCount,
-            flagsChangedCount: CGEventSource.counterForEventType(
-                state,
-                eventType: .flagsChanged
-            )
+    private static func readPhysicalInput(at now: TimeInterval) -> PhysicalInputReading {
+        let state = eventState
+        var keys = HeldKeySet.empty
+        for keyCode in 0..<128 where !modifierKeyCodes.contains(keyCode) {
+            if CGEventSource.keyState(state, key: CGKeyCode(keyCode)) {
+                keys.insert(keyCode)
+            }
+        }
+        let buttons: [CGMouseButton] = [.left, .right, .center]
+        var buttonsDown: UInt32 = 0
+        for (index, button) in buttons.enumerated()
+        where CGEventSource.buttonState(state, button: button) {
+            buttonsDown |= 1 << UInt32(index)
+        }
+        return PhysicalInputReading(
+            time: now,
+            modifierFlags: CGEventSource.flagsState(state).rawValue,
+            keysDown: keys,
+            mouseButtonsDown: buttonsDown
         )
     }
+}
+
+/// The physical input at the moment the event path judged a Shift edge.
+struct PhysicalInputSnapshot {
+    var keyPresses: UInt32
+    var modifierChanges: UInt32
+    var shiftIsPressed: Bool
 }

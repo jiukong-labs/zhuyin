@@ -4,22 +4,26 @@ import Foundation
 /// from events a client decided to forward.
 ///
 /// Some observed client sessions deliver ordinary key-downs while omitting
-/// Shift `flagsChanged` events. WindowServer's session state provides an
-/// independent observation of the gesture without assuming which layer lost it.
+/// Shift `flagsChanged` events. The session's instantaneous state provides an
+/// independent observation of the gesture without assuming which layer lost
+/// it. `PhysicalInputTracker` derives the counts and times from successive
+/// readings of that state.
 struct SystemKeyboardSample: Equatable {
-    /// When the most recent modifier change happened, in seconds since system
-    /// startup, the clock `NSEvent.timestamp` uses. Unlike the moment a sample
-    /// is taken, this does not drift with how late the poll ran.
+    /// The latest moment the most recent modifier change is known not to
+    /// have happened yet, in seconds since system startup, the clock
+    /// `NSEvent.timestamp` uses. The change happened within
+    /// `lastModifierChangeWindow` after it.
     var lastModifierChangeTime: TimeInterval
+    /// How long the interval holding that modifier change was.
+    var lastModifierChangeWindow: TimeInterval = 0
     /// Side-specific Shift state. A Shift reported without a side counts as
     /// neither, so it can never produce a tap for the wrong side.
     var leftShiftDown: Bool
     var rightShiftDown: Bool
     /// Command, Control, Option or Function held at this instant.
     var otherModifierDown: Bool
-    /// Session-wide event counters. They advance even for events that land
-    /// between two samples, so a chord typed faster than the polling interval
-    /// still shows up.
+    /// Presses counted since polling began. A press between two samples still
+    /// shows up, as long as the key was still held at the later one.
     var keyDownCount: UInt32
     var mouseDownCount: UInt32
     var flagsChangedCount: UInt32
@@ -32,9 +36,9 @@ struct SystemShiftTap: Equatable {
     var pressTime: TimeInterval
     /// When the Shift key was released, on the `NSEvent.timestamp` clock.
     var releaseTime: TimeInterval
-    /// WindowServer's modifier-event counter at this physical release.
-    /// Unlike a forwarded event's timestamp, this identifies the sampled
-    /// release even when a client delivers both edges after the key is up.
+    /// The modifier-change count at this physical release. Unlike a forwarded
+    /// event's timestamp, this identifies the sampled release even when a
+    /// client delivers both edges after the key is up.
     var releaseCounter: UInt32? = nil
 }
 
@@ -48,6 +52,9 @@ enum SystemShiftTapRejection: Equatable {
     case mouseDown(count: UInt32)
     /// Modifier events other than exactly this press and release.
     case modifierEvents(count: UInt32)
+    /// Polling stalled around the press or release, so its time is too
+    /// uncertain to pair with the client's event for the same tap.
+    case imprecise(window: TimeInterval)
 }
 
 /// Recognizes standalone Shift taps from successive keyboard-state samples.
@@ -56,8 +63,14 @@ enum SystemShiftTapRejection: Equatable {
 /// with nothing else in between: no key-down, no mouse click, no other
 /// modifier, and no modifier change beyond that Shift press and release.
 struct SystemShiftTapDetector {
+    /// The longest interval an edge may have been seen in. A client's event
+    /// for the same tap must fall within `ShiftToggleArbiter`'s windows of
+    /// the sampled time, or one tap would switch twice.
+    static let maximumEdgeWindow: TimeInterval = 0.045
+
     private struct Baseline {
         var pressTime: TimeInterval
+        var pressWindow: TimeInterval
         var keyDownCount: UInt32
         var mouseDownCount: UInt32
         var flagsChangedCount: UInt32
@@ -117,6 +130,7 @@ struct SystemShiftTapDetector {
         // tap, which errs toward not switching over switching mid-word.
         baseline = Baseline(
             pressTime: sample.lastModifierChangeTime,
+            pressWindow: sample.lastModifierChangeWindow,
             keyDownCount: previous.keyDownCount,
             mouseDownCount: previous.mouseDownCount,
             flagsChangedCount: previous.flagsChangedCount
@@ -171,6 +185,11 @@ struct SystemShiftTapDetector {
         }
         guard modifierEvents == expectedFlagsChanged else {
             lastRejection = .modifierEvents(count: modifierEvents)
+            return nil
+        }
+        let window = max(baseline.pressWindow, sample.lastModifierChangeWindow)
+        guard window <= Self.maximumEdgeWindow else {
+            lastRejection = .imprecise(window: window)
             return nil
         }
 

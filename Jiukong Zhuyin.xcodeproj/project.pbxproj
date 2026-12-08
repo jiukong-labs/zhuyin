@@ -37,6 +37,7 @@
 		1D378560EA1F2C421C82DEEA /* InputMethodBundleMetadataTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DB5DBC5A6EA2F9E9E2D60F0 /* InputMethodBundleMetadataTests.swift */; };
 		1D773CD1E1A309F6C81E3F1B /* InputController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0748FDE71A052EB86AE9FC0B /* InputController.swift */; };
 		1F94381C74A7CB144051FCEF /* SystemInputSourceObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18908D66BF59A103E6375944 /* SystemInputSourceObserver.swift */; };
+		1FAE1FA9B91C06CC18E53746 /* PhysicalInputTrackerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03E8461936B4FFF8736D12AD /* PhysicalInputTrackerTests.swift */; };
 		1FDF4D3E9FBF8FD143F2AA53 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3956B2AE2EBC770F628C9DB3 /* Security.framework */; };
 		20F92C6C267A242940D8F6C2 /* CompositionActivityStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD9DDBF2EF58C7464499850B /* CompositionActivityStateTests.swift */; };
 		21E3AD251A8F91C2BABCE41D /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = 3949A14825AABD914BE95424 /* LICENSE */; };
@@ -153,6 +154,7 @@
 		95522E389CFF44DD09F42E1E /* CharacterLearningRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DE283EC54CA1DA251A3E416 /* CharacterLearningRecord.swift */; };
 		972000574FD67C24C6E82E55 /* CloudPreferencesModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93ACA526D27B56AF8B776833 /* CloudPreferencesModels.swift */; };
 		975D05A5C10F709BD3FD6780 /* CharacterCandidateProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = A34FE8366ECC04BA9E927190 /* CharacterCandidateProvider.swift */; };
+		97820A575637E3E148690AA7 /* PhysicalInputTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BF919E9A208E7B24A9D572D /* PhysicalInputTracker.swift */; };
 		978D9B4587E3BA9520629731 /* UserDataLocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1341D26D7D00ADF00B3355C1 /* UserDataLocation.swift */; };
 		99047DAB7FB6584F657027DC /* ZhuyinKeyboardArrangementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E22AD0F0E53E2614E50243E /* ZhuyinKeyboardArrangementTests.swift */; };
 		9D4AA24580EE764F6247165D /* UserDataArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE159E9B3BB3BB68574482C8 /* UserDataArchive.swift */; };
@@ -187,6 +189,7 @@
 		BC4A030EDCA83C5B11D3A154 /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C138C15B074BE10308B20A49 /* AppKit.framework */; };
 		BCCCAB446FCD3FF1FCEC7ABB /* LanguageMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCFB253696548963758C54D3 /* LanguageMode.swift */; };
 		BE4808863CB14E5266F27157 /* UserLearningServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB6A7847C769C7EBFA02807B /* UserLearningServiceTests.swift */; };
+		BE6064BCCCC82E046068BB0E /* PhysicalInputTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BF919E9A208E7B24A9D572D /* PhysicalInputTracker.swift */; };
 		BECDFB34AA2E5BF67DD334EB /* KeyboardLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66E74D5C9092354C9CF3EA41 /* KeyboardLayout.swift */; };
 		C0D2E8687417E57F472D6278 /* BopomofoComponent.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFF5D0B1D084CF9D4932B4A8 /* BopomofoComponent.swift */; };
 		C22E96D6B767D834A219EA83 /* BopomofoInputSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 419FC6A3D62C119C46323262 /* BopomofoInputSession.swift */; };
@@ -250,6 +253,7 @@
 /* Begin PBXFileReference section */
 		03372E98F4DBBEF1F851A3BF /* Jiukong Acceptance Harness */ = {isa = PBXFileReference; includeInIndex = 0; path = "Jiukong Acceptance Harness"; sourceTree = BUILT_PRODUCTS_DIR; };
 		03517B2F1F6C10948547B0A2 /* PreferencesStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesStoreTests.swift; sourceTree = "<group>"; };
+		03E8461936B4FFF8736D12AD /* PhysicalInputTrackerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhysicalInputTrackerTests.swift; sourceTree = "<group>"; };
 		0748FDE71A052EB86AE9FC0B /* InputController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InputController.swift; sourceTree = "<group>"; };
 		08B982B296EADC7CD4CCDC71 /* SystemShiftTapDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemShiftTapDetector.swift; sourceTree = "<group>"; };
 		0B2D193AE0A0EB6D678E9964 /* CloudSyncStateStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSyncStateStore.swift; sourceTree = "<group>"; };
@@ -300,6 +304,7 @@
 		590627441D682121FCF1B0A1 /* PunctuationLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PunctuationLayout.swift; sourceTree = "<group>"; };
 		59BCBE810448594E2AA57ED1 /* THIRD_PARTY_NOTICES.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = THIRD_PARTY_NOTICES.md; sourceTree = "<group>"; };
 		5B1F700E2EDCFBED4603FCD0 /* CandidateCommandRouterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CandidateCommandRouterTests.swift; sourceTree = "<group>"; };
+		5BF919E9A208E7B24A9D572D /* PhysicalInputTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhysicalInputTracker.swift; sourceTree = "<group>"; };
 		5D23CD3BA494977E33B8494E /* BopomofoInputSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BopomofoInputSessionTests.swift; sourceTree = "<group>"; };
 		5D981A18A6D9BF1458D1C9C9 /* SecureFieldSourceGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecureFieldSourceGuard.swift; sourceTree = "<group>"; };
 		5DD93628A9B830AEF60D269E /* CloudKitUserDataTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudKitUserDataTransport.swift; sourceTree = "<group>"; };
@@ -477,6 +482,7 @@
 				EDF66A0C941DF2E664994CF7 /* JiukongModeRetry.swift */,
 				DCFB253696548963758C54D3 /* LanguageMode.swift */,
 				9220050C684AE486133EF673 /* LanguageModeHUD.swift */,
+				5BF919E9A208E7B24A9D572D /* PhysicalInputTracker.swift */,
 				42AD63088FFB766988A31DEC /* SecureFieldSourceRestorer.swift */,
 				87C909FD747732243C6107DF /* ShiftToggleArbiter.swift */,
 				57E03D98756138B225E54A9B /* ShiftToggleController.swift */,
@@ -581,6 +587,7 @@
 				C1BDD4614431A4D41945387D /* ActiveControllerTrackerTests.swift */,
 				8E9B9134AFFD14A32FABB12B /* JiukongModeRetryTests.swift */,
 				FC08386B1CF60E7773FA7520 /* LanguageModeControllerTests.swift */,
+				03E8461936B4FFF8736D12AD /* PhysicalInputTrackerTests.swift */,
 				2A8109C50226412EE9A408E3 /* SecureFieldSourceRestorerTests.swift */,
 				8DFC427F825123774A8FF4B6 /* ShiftToggleArbiterTests.swift */,
 				15074F31AE6BAC12F61FA8C2 /* ShiftToggleControllerTests.swift */,
@@ -1167,6 +1174,7 @@
 				B1409166A1985A84FE6FE8A1 /* MacVirtualKeyResolver.swift in Sources */,
 				0900B59259AD85876B14603A /* PhraseOutputPattern.swift in Sources */,
 				22CC5F6302F212F5159CE886 /* PhraseSharePack.swift in Sources */,
+				97820A575637E3E148690AA7 /* PhysicalInputTracker.swift in Sources */,
 				A42FED9E91B02027F0F587BD /* Preferences.swift in Sources */,
 				10F58E2EFB33A47E0A930144 /* PreferencesController.swift in Sources */,
 				C79D565EE382F7DF72B0B86E /* PreferencesStore.swift in Sources */,
@@ -1277,6 +1285,8 @@
 				E81211C53220DB0622314336 /* PhraseOutputPattern.swift in Sources */,
 				4C2697D4B248C11AC56E130B /* PhraseSharePack.swift in Sources */,
 				03A5AFB61D796C596C9EB50D /* PhraseSharePackTests.swift in Sources */,
+				BE6064BCCCC82E046068BB0E /* PhysicalInputTracker.swift in Sources */,
+				1FAE1FA9B91C06CC18E53746 /* PhysicalInputTrackerTests.swift in Sources */,
 				24AB213BDD66DFC7BFAF095A /* Preferences.swift in Sources */,
 				8956540EC92A556EE2F15536 /* PreferencesController.swift in Sources */,
 				48C1574090A13ACA908DB702 /* PreferencesControllerTests.swift in Sources */,
