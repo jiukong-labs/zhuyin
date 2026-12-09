@@ -1,4 +1,4 @@
-# Rime Cantonese Jyutping character data
+# Rime Cantonese Jyutping character and word data
 
 This directory contains the one third-party Cantonese dataset explicitly
 approved for Jiukong's Cantonese input mode.
