@@ -78,6 +78,12 @@ final class UserDataListController: NSObject,
         target: nil,
         action: nil
     )
+    private let importTextButton = NSButton(
+        title: "從文字加入…",
+        target: nil,
+        action: nil
+    )
+    private lazy var textImport = makeTextImportController()
 
     /// `isBuiltInPhrase` decides which removed phrases the current built-in
     /// dictionary still carries; only those are listed as removable-to-restore.
@@ -109,6 +115,8 @@ final class UserDataListController: NSObject,
         deleteButton.title = kind.primaryActionTitle
         customReadingButton.target = self
         customReadingButton.action = #selector(showCustomReadings(_:))
+        importTextButton.target = self
+        importTextButton.action = #selector(showTextImport(_:))
 
         statusLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         statusLabel.textColor = .secondaryLabelColor
@@ -126,7 +134,7 @@ final class UserDataListController: NSObject,
         case .characters:
             buttonViews = [pinButton, deleteButton, customReadingButton]
         case .phrases:
-            buttonViews = [pinButton, deleteButton]
+            buttonViews = [pinButton, deleteButton, importTextButton]
         case .suppressedPhrases:
             buttonViews = [deleteButton]
         }
@@ -341,6 +349,59 @@ final class UserDataListController: NSObject,
 
     @objc private func showCustomReadings(_ sender: Any?) {
         CustomReadingSettingsController.shared.show()
+    }
+
+    @objc private func showTextImport(_ sender: Any?) {
+        textImport.show()
+    }
+
+    /// Pasted phrases are resolved against the bundled dictionary plus what
+    /// this user already taught the input method, and saved through the same
+    /// merge a shared phrase pack uses: one transaction, existing entries
+    /// untouched.
+    private func makeTextImportController() -> PhraseTextImportController {
+        let learning = self.learning
+        return PhraseTextImportController(
+            loadContext: {
+                guard let dictionary = try? BundledDictionaries.shared
+                    .characterDictionary() else {
+                    return nil
+                }
+                let userPhrases = learning.allPhraseRecords()
+                return PhraseTextImportContext(
+                    source: BundledPhraseTextImportSource(
+                        dictionary: dictionary,
+                        characterRecords: learning.allCharacterRecords(),
+                        customReadings: CustomReadingService.shared
+                            .allCustomReadings(),
+                        userPhrases: userPhrases
+                    ),
+                    existingPhrases: Set(
+                        userPhrases.map { record in
+                            PhraseTextImportIdentity(
+                                phrase: record.phrase,
+                                readings: record.pronunciationSequence
+                            )
+                        }
+                    )
+                )
+            },
+            save: { phrases in
+                let now = Date()
+                return learning.importPhrasePack(
+                    PhraseSharePack(
+                        exportedAt: Int64(now.timeIntervalSince1970 * 1_000),
+                        phrases: phrases,
+                        removedBuiltInPhrases: []
+                    ),
+                    includesRemovals: false,
+                    at: now
+                ) != nil
+            },
+            didSave: { [weak self] in
+                self?.reload()
+            }
+        )
     }
 
     @objc private func deleteSelectedRow(_ sender: Any?) {

@@ -4,6 +4,17 @@ All notable changes to Jiukong Zhuyin will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Add user phrases from pasted text. 「從文字加入…」 in the settings
+  window's user-phrase tab takes one phrase per line and looks up every
+  character's reading instead of having it typed. A reading comes from a
+  known phrase that covers the character, built-in or the user's own, and
+  otherwise from the character's most attested reading, counting the
+  readings the user picks it under. Every phrase is previewed with a pop-up
+  for each character that has several readings; a reading that is only a
+  guess is shown in orange, and nothing is stored until the user confirms.
+
 ## [0.1.46] - 2026-12-08
 
 ### Fixed

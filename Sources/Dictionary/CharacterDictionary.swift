@@ -66,6 +66,15 @@ struct DictionaryCharacter: Equatable {
     }
 }
 
+/// One reading of a character, with the dictionary's evidence for it.
+struct DictionaryReading: Equatable {
+    let pronunciation: String
+    let usageTier: Int
+    /// How many first-party phrases read the character this way.
+    let firstPartyPhraseCount: Int64
+    let defaultSelectionCount: Int64
+}
+
 struct DictionaryPhrase: Equatable {
     let text: String
     let pronunciationSequence: [String]
@@ -115,6 +124,57 @@ enum DictionaryPronunciationSequenceKey {
         return "v\(currentVersion)|" + normalizedReadings.map { reading in
             "\(reading.utf8.count):\(reading)"
         }.joined()
+    }
+
+    /// Recovers the ordered readings a key was built from, or nil when the key
+    /// is not one this version writes. The lookup by phrase text needs it: a
+    /// phrase row stores its readings only inside the key.
+    static func decode(_ key: String) -> [String]? {
+        let prefixBytes = Array("v\(currentVersion)|".utf8)
+        var bytes = Array(key.utf8)[...]
+        guard bytes.starts(with: prefixBytes) else {
+            return nil
+        }
+        bytes = bytes.dropFirst(prefixBytes.count)
+
+        let digits = UInt8(ascii: "0") ... UInt8(ascii: "9")
+        var readings: [String] = []
+        while !bytes.isEmpty {
+            guard let separator = bytes.firstIndex(of: UInt8(ascii: ":")) else {
+                return nil
+            }
+            let lengthBytes = bytes[bytes.startIndex ..< separator]
+            guard !lengthBytes.isEmpty,
+                  lengthBytes.count <= 3,
+                  lengthBytes.allSatisfy({ digits.contains($0) }),
+                  let length = Int(String(decoding: lengthBytes, as: UTF8.self)),
+                  length > 0 else {
+                return nil
+            }
+
+            let valueStart = bytes.index(after: separator)
+            guard let valueEnd = bytes.index(
+                valueStart,
+                offsetBy: length,
+                limitedBy: bytes.endIndex
+            ) else {
+                return nil
+            }
+            let reading = String(
+                decoding: bytes[valueStart ..< valueEnd],
+                as: UTF8.self
+            )
+            guard CanonicalBopomofoReading.isValid(reading) else {
+                return nil
+            }
+            readings.append(reading)
+            bytes = bytes[valueEnd...]
+        }
+
+        guard allowedUnitCount.contains(readings.count) else {
+            return nil
+        }
+        return readings
     }
 }
 
@@ -367,6 +427,87 @@ final class CharacterDictionary {
         var values: [String] = []
         while try statement.step() == .row {
             values.append(try statement.text(at: 0))
+        }
+        return values
+    }
+
+    /// Every reading that types `character`, in source order, with what the
+    /// dictionary knows about how usual each one is.
+    ///
+    /// `pronunciations(for:)` is enough to ask whether a reading exists.
+    /// Guessing the reading of a word nobody typed needs the evidence too:
+    /// source order is only the spelling order of a character's readings.
+    func readingEntries(
+        for character: String
+    ) throws -> [DictionaryReading] {
+        let statement = try database.prepare(
+            """
+            SELECT pronunciation, usage_tier, first_party_phrase_count,
+                   default_selection_count
+            FROM dictionary_entries
+            WHERE character = ?
+            ORDER BY source_order, pronunciation
+            """
+        )
+        try statement.bind(character, at: 1)
+
+        var values: [DictionaryReading] = []
+        var seen: Set<String> = []
+        while try statement.step() == .row {
+            let pronunciation = try statement.text(at: 0)
+            guard seen.insert(pronunciation).inserted else {
+                continue
+            }
+            values.append(
+                DictionaryReading(
+                    pronunciation: pronunciation,
+                    usageTier: Int(statement.integer(at: 1)),
+                    firstPartyPhraseCount: statement.integer(at: 2),
+                    defaultSelectionCount: statement.integer(at: 3)
+                )
+            )
+        }
+        return values
+    }
+
+    /// The ordered readings this dictionary records for each of `texts` that
+    /// it carries as a phrase. A text listed under several readings answers
+    /// with its preferred default, then its earliest entry.
+    ///
+    /// Phrases are keyed by reading, not by text, so this is one pass over the
+    /// phrase table whatever the number of texts asked about. It serves the
+    /// settings window only and is never on the typing path.
+    func phraseReadings(
+        forTexts texts: Set<String>
+    ) throws -> [String: [String]] {
+        guard !texts.isEmpty else {
+            return [:]
+        }
+        let statement = try database.prepare(
+            """
+            SELECT phrase, pronunciation_key, unit_pattern
+            FROM phrase_entries
+            ORDER BY default_selection_count DESC, source_order, phrase
+            """
+        )
+
+        var values: [String: [String]] = [:]
+        while try statement.step() == .row {
+            let phrase = try statement.text(at: 0)
+            // A row that cannot be read back is no evidence for a reading; the
+            // next entry for the same text, if any, still answers.
+            guard texts.contains(phrase), values[phrase] == nil,
+                  let readings = DictionaryPronunciationSequenceKey.decode(
+                      try statement.text(at: 1)
+                  ), let outputPattern = PhraseOutputPattern(
+                      rawValue: try statement.text(at: 2)
+                  ), outputPattern.validates(
+                      text: phrase,
+                      readingCount: readings.count
+                  ) else {
+                continue
+            }
+            values[phrase] = readings
         }
         return values
     }
