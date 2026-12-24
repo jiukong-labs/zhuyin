@@ -4,6 +4,8 @@ All notable changes to Jiukong Zhuyin will be documented in this file.
 
 ## [Unreleased]
 
+## [0.1.47] - 2026-12-24
+
 ### Added
 
 - Add user phrases from pasted text. 「從文字加入…」 in the settings
