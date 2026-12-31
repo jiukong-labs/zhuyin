@@ -4,6 +4,8 @@ All notable changes to Jiukong Zhuyin will be documented in this file.
 
 ## [Unreleased]
 
+## [0.1.48] - 2026-12-31
+
 ### Fixed
 
 - Stop Shift from switching to Chinese while a password is typed. macOS hides
