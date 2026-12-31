@@ -627,6 +627,31 @@ final class SecureFieldSourceRestorerTests: XCTestCase {
         XCTAssertFalse(restorer.isWaiting)
     }
 
+    func testShiftInAPasswordFieldDoesNotSwitchToChinese() {
+        XCTAssertFalse(chromeField.allowsShiftToChinese(clientDeliversKeys: false))
+        // macOS does not always name the holder or the app in front.
+        XCTAssertFalse(
+            held(by: nil, front: chrome).allowsShiftToChinese(clientDeliversKeys: false)
+        )
+        XCTAssertFalse(
+            held(by: chrome, front: nil).allowsShiftToChinese(clientDeliversKeys: false)
+        )
+    }
+
+    func testShiftOutsideAPasswordFieldSwitchesToChinese() {
+        XCTAssertTrue(off.allowsShiftToChinese(clientDeliversKeys: false))
+        // Chrome can keep secure input on after the user moved to VS Code.
+        XCTAssertTrue(
+            held(by: chrome, front: vscode).allowsShiftToChinese(clientDeliversKeys: false)
+        )
+    }
+
+    func testShiftUnderSecureKeyboardEntrySwitchesToChinese() {
+        XCTAssertTrue(
+            held(by: terminal, front: terminal).allowsShiftToChinese(clientDeliversKeys: true)
+        )
+    }
+
     func testSecureInputLeftOnTooLongGivesUp() {
         var restorer = displacedByPasswordField()
         let limit = SecureFieldSourceRestorer.maximumWait

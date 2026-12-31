@@ -4,6 +4,14 @@ All notable changes to Jiukong Zhuyin will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Stop Shift from switching to Chinese while a password is typed. macOS hides
+  key presses from input methods in a password field, so Shift held for a
+  capital letter looked like a lone Shift tap: every capital switched Jiukong
+  to Chinese and the password came out wrong. Shift still switches under
+  Terminal's Secure Keyboard Entry, where the keys do reach Jiukong.
+
 ## [0.1.47] - 2026-12-24
 
 ### Added

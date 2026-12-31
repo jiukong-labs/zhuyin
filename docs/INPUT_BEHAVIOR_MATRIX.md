@@ -61,6 +61,7 @@ leaving the default gate.
 | Saving a prefix preserves the editable suffix | `phrase-continue` | save `測試` in `測試我`, then Forward Delete edits `我`; final Return commits `測試ㄨㄛ` |
 | Removing a phrase candidate, built-in ones included | mouse only — unit tests | the exact text+reading identity stops appearing and stays gone across dictionary updates |
 | Password fields use Jiukong English instead of staying on ABC, then restore the previous mode, also when macOS selects Jiukong English directly | manual — unit tests | Once secure input confirms the displacement, the ASCII-capable Jiukong English mode replaces ABC; 0.3 s after the field ends or its app leaves, the previous mode returns. A new text context in the same Chrome process gets a verified restore attempt, while a password context may refuse it and remain safely in English; under Terminal's Secure Keyboard Entry a deliberate switch to ABC stays |
+| Shift for a capital letter in a password field does not switch to Chinese | manual — unit tests | the password field stays in Jiukong English through every capital letter and the password is accepted; a lone Shift there does nothing, and Shift switches again after leaving the field and under Terminal's Secure Keyboard Entry once a key has been typed in that window |
 | A moment in which macOS does not select the 久空 mode does not keep 「久空中文」 selected | manual — unit tests | with the within-Jiukong style, 「久空中文」 chosen from the input menu becomes 「久空」 at once, and again after a fallback once its retry delay has passed; the fallback's `log show` trace names that delay |
 | Jiukong's overlays never cover a focused payment or authorization screen | manual — unit tests | the cursor indicator and Shift HUD hide while the sheet has focus; with the pointer on the sheet PassKit keeps logging `Payment UI is occluded: false` and Touch ID stays offered |
 
@@ -115,6 +116,12 @@ Before the fixes the first case logged nothing at all, leaving Chrome logged
 only a watch until the user chose Jiukong, and moving to another field in the
 same Chrome process left ABC selected because process-wide secure input still
 named Chrome.
+
+On the same page, type a password containing capital letters with Shift. The
+trace must show `Shift left alone while a password is typed` for them and no
+`toggling` or `toggled` line until focus leaves the field. In the 2026-12-31
+trace every capital switched to Chinese instead: the field delivered Shift
+edges but no key-down, and the polled key count stood still.
 
 The 久空-mode fallback row cannot be scripted: the refusal followed a
 Chrome password field, apparently while secure input was still turning off

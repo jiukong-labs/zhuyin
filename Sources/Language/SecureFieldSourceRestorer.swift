@@ -60,6 +60,20 @@ struct SecureFieldSourceRestorer {
             }
             return holderPID == frontmostPID
         }
+
+        /// Whether a Shift tap may switch to Chinese now.
+        ///
+        /// While a password is typed, macOS hides key presses from Jiukong:
+        /// the client hands over the Shift edges but no key-down, and the
+        /// polled key state stays empty. Shift held for a capital letter then
+        /// looks exactly like a lone tap. On 2026-12-31 every capital in a
+        /// Chrome password field switched to Chinese that way and spoiled the
+        /// password. A client that does hand over its keys during secure
+        /// input, as Terminal does under Secure Keyboard Entry, still shows
+        /// chords as chords, so its lone taps count.
+        func allowsShiftToChinese(clientDeliversKeys: Bool) -> Bool {
+            !heldByFrontmostApp || clientDeliversKeys
+        }
     }
 
     enum Outcome: Equatable {

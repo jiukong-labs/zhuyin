@@ -45,6 +45,9 @@ final class InputController: IMKInputController {
     )
     private var compositionBuffer = CompositionBuffer()
     private var shiftToggleController = ShiftToggleController()
+    /// Whether this client has handed over a key while the app in front held
+    /// secure input. A password field never does.
+    private var deliversKeysDuringSecureInput = false
     private var reattachmentGuard = ClientReattachmentGuard()
     /// Keys typed while a recovery had the client on its temporary English
     /// source, replayed in Chinese once it returns.
@@ -217,7 +220,9 @@ final class InputController: IMKInputController {
                 return true
             }
             shiftToggleController.noteKeyDown()
-            SecureFieldSourceGuard.shared.jiukongTyping()
+            if SecureFieldSourceGuard.shared.jiukongTyping() {
+                deliversKeysDuringSecureInput = true
+            }
             hideSavedPhraseConfirmation()
         default:
             return false
@@ -657,7 +662,10 @@ final class InputController: IMKInputController {
             return false
         }
 
-        toggleLanguageMode(using: inputClient)
+        toggleLanguageMode(
+            using: inputClient,
+            clientDeliversKeys: deliversKeysDuringSecureInput
+        )
         return false
     }
 
@@ -672,7 +680,9 @@ final class InputController: IMKInputController {
             return
         }
         shiftToggleController.recoveredTap(releasedAt: tap.releaseTime)
-        toggleLanguageMode(using: client())
+        // Polling cannot see keys during secure input, whatever the client
+        // hands over, so it cannot tell this tap from a chord then.
+        toggleLanguageMode(using: client(), clientDeliversKeys: false)
     }
 
     /// The language a delivered key was typed in. Recovery switches the
@@ -699,17 +709,28 @@ final class InputController: IMKInputController {
         )
     }
 
-    private func toggleLanguageMode(using inputClient: Any?) {
+    private func toggleLanguageMode(
+        using inputClient: Any?,
+        clientDeliversKeys: Bool
+    ) {
         cancelPendingReattachment()
         guard let currentMode = currentInputSourceMode() else { return }
+        let togglesWithinInputMethod = preferences.current.shiftSwitchStyle
+            .togglesWithinInputMethod(selectedMode: currentMode)
+        let mode = togglesWithinInputMethod
+            ? languageModeController.mode.toggled
+            : currentMode.toggled
+        if mode == .chinese,
+           !SecureFieldSourceGuard.shared.allowsShiftToChinese(
+               clientDeliversKeys: clientDeliversKeys
+           ) {
+            return
+        }
         finishComposition(reason: .lifecycle, using: inputClient)
-        if preferences.current.shiftSwitchStyle.togglesWithinInputMethod(
-            selectedMode: currentMode
-        ) {
+        if togglesWithinInputMethod {
             toggleLanguageModeWithinInputMethod(using: inputClient)
             return
         }
-        let mode = currentMode.toggled
         jiukongShiftTrace(
             "[\(traceTag)]   toggling from=\(languageModeController.mode.rawValue)"
                 + " to=\(mode.rawValue)"

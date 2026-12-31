@@ -43,9 +43,30 @@ final class SecureFieldSourceGuard {
     }
 
     /// A key reached Jiukong, so a password field has not taken over yet.
-    func jiukongTyping() {
+    /// Returns whether the app in front holds secure input, which shows that
+    /// its client hands over keys even then.
+    func jiukongTyping() -> Bool {
         precondition(Thread.isMainThread)
-        restorer.noteJiukongTyping(Self.currentSecureInput())
+        let secureInput = Self.currentSecureInput()
+        restorer.noteJiukongTyping(secureInput)
+        return secureInput.heldByFrontmostApp
+    }
+
+    /// Whether a Shift tap may switch to Chinese, which it must not while a
+    /// password is typed.
+    func allowsShiftToChinese(clientDeliversKeys: Bool) -> Bool {
+        precondition(Thread.isMainThread)
+        let secureInput = Self.currentSecureInput()
+        guard !secureInput.allowsShiftToChinese(
+            clientDeliversKeys: clientDeliversKeys
+        ) else {
+            return true
+        }
+        jiukongShiftTrace(
+            "secure field guard: Shift left alone while a password is typed"
+                + " (\(Self.describe(secureInput)))"
+        )
+        return false
     }
 
     /// A client activated Jiukong. That client can be the password field
